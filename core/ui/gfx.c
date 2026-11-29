@@ -10,6 +10,17 @@
 // CONFIG_DISPLAY_INSET_RIGHT=9, say), and GFX_FB_BYTES / 4 would leave its last bytes past the array
 static uint32_t fb_words[(GFX_FB_BYTES + 3u) / 4u];
 static const hal_display_t *display;
+#if CONFIG_LANG_ZH
+// gfx_cjk_scale_set: the face a screen draws with while it draws, -1 = the display's own (hal_display_t cjk_glyph_scale)
+static int8_t cjk_scale = -1;
+// gfx_cjk_floor_set: the layout on this screen draws lines as tall as the full glyph, so the face never drops to the
+// half size under it (a 128x64 panel whose lists and bars are all 16 px in Chinese)
+static bool cjk_floor;
+#endif
+#if CONFIG_CJK_THIN
+// gfx_cjk_face_thin: draw the one-pixel-stroke face while this is set (a menu row, whose line is the full 16 px cell)
+static bool cjk_thin;
+#endif
 static int width, height, bpp, stride;	// the frame buffer's: the panel's, or its safe area's (fb_safe); stride in bytes
 // The panel, and where the frame buffer's top left pixel is on it: 0, 0 unless the frame buffer holds the safe area
 // only (hal_display_t fb_safe_area). Then the insets are never in RAM: margin is their color, the last gfx_clear's,
@@ -185,6 +196,53 @@ bool gfx_init(const hal_display_t *disp)
 int gfx_width(void) { return vw; }
 int gfx_height(void) { return vh; }
 int gfx_bpp(void) { return bpp; }
+int gfx_cjk_glyph_size(void)
+{
+#if CONFIG_LANG_ZH
+	int s = cjk_scale >= 0 ? cjk_scale :
+		display != NULL ? (int)display->cjk_glyph_scale : (int)HAL_CJK_GLYPH_SCALE_FULL;
+	if (cjk_floor)
+		return CJK_FONT_H;
+	return s == HAL_CJK_GLYPH_SCALE_HALF ? CJK_FONT_H / 2 : CJK_FONT_H;
+#else
+	return 0;
+#endif
+}
+
+// The layout this screen draws was built for the full glyph (every line as tall as it): no line may take the half-size
+// face, which would sit at the bottom of a 16 px cell. Cleared by the next layout (ui_layout_init)
+void gfx_cjk_floor_set(bool full)
+{
+#if CONFIG_LANG_ZH
+	cjk_floor = full;
+#else
+	(void)full;
+#endif
+}
+
+// Rows a menu shows a page, as the display asks for (hal_display_t menu_rows), 0: the UI's own density
+int gfx_menu_rows(void)
+{
+	return display != NULL ? display->menu_rows : 0;
+}
+
+// A screen whose line is taller than the display's half-size face selects the full one while it draws (a menu row on a
+// 128x64 panel), then clears the choice: everywhere else the UI is laid out for the display's own face
+void gfx_cjk_scale_set(int scale)
+{
+#if CONFIG_LANG_ZH
+	cjk_scale = (int8_t)scale;
+#else
+	(void)scale;
+#endif
+}
+
+#if CONFIG_CJK_THIN
+void gfx_cjk_face_thin(bool thin)
+{
+	cjk_thin = thin;
+}
+#endif
 const void *gfx_framebuffer(void) { return fb_words; }
 
 void gfx_clip(int x, int y, int w, int h)
@@ -569,8 +627,8 @@ size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more)
 // A CJK catalog's text is UTF-8 (tools/i18n.py), so the text layer steps a character at a time. Only a three-byte
 // sequence is UTF-8: a Chinese catalog has nothing below U+0800, so every other byte is one character the Latin font
 // draws (ASCII, one of font.h's glyphs, or a Latin-1 letter: a channel name, a received message and the Spanish and
-// Italian catalogs are Latin-1, and must not turn into boxes in a build with the CJK face). A CJK glyph is 16 px wide,
-// the height of the 8x16 font, and sits at the bottom of the cell so it shares the Latin baseline.
+// Italian catalogs are Latin-1, and must not turn into boxes in a build with the CJK face). A CJK glyph sits at the
+// bottom of the cell so it shares the Latin baseline.
 uint32_t gfx_utf8_next(const char *s, int *len)
 {
 	const uint8_t *b = (const uint8_t *)s;
@@ -585,10 +643,11 @@ uint32_t gfx_utf8_next(const char *s, int *len)
 	return b[0];
 }
 
-// How far a character moves the pen in a font: its Latin cell, or a CJK glyph's 16 (a missing one is a box as wide)
+// How far a character moves the pen in a font: its Latin cell, or a CJK glyph's selected size (a missing one is a box
+// as wide)
 static int char_w(const font_t *f, uint32_t cp)
 {
-	return cp > 0xFF ? CJK_FONT_W : f->w;
+	return cp > 0xFF ? gfx_cjk_glyph_size() : f->w;
 }
 
 static int text_w(const font_t *f, const char *s)
@@ -634,24 +693,55 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
 		const uint8_t *g;
 		int top = 0, rows = 0;
 		if (cp > 0xFF) {
+#if CONFIG_CJK_THIN
+			g = cjk_thin ? cjk_font_thin_glyph(cp) : NULL;
+			if (g == NULL)		// the thin face lacks the character, or isn't the one in use
+				g = cjk_font_glyph(cp);
+#else
 			g = cjk_font_glyph(cp);
-			top = f->h - CJK_FONT_H;	// the bottom of the cell: on the Latin baseline
-			rows = CJK_FONT_H;
+#endif
+			int glyph_h = gfx_cjk_glyph_size();
+			top = f->h - glyph_h;	// the bottom of the cell: on the Latin baseline
+			rows = glyph_h;
+			int clipped_top = 0;
 			if (top < 0) {			// a cell shorter than the glyph (a layout that must not hold Chinese): clip it to the cell
-				rows += top;		// top is negative: the rows above the cell go
-				if (g != NULL)
-					g += (size_t)(CJK_FONT_H - rows) * CJK_FONT_ROW_BYTES;
+				clipped_top = -top;
+				rows -= clipped_top;
 				top = 0;
 			}
 			if (g == NULL)
 				gfx_rect(x + 1, y + 1, adv - 2, f->h - 2, fg);	// no glyph: a box
+			else {
+				int bytes = CJK_FONT_ROW_BYTES;
+				for (int r = 0; r < rows; r++) {
+					int src_y = clipped_top + r;
+					if (glyph_h == CJK_FONT_H / 2)
+						src_y *= 2;
+					const uint8_t *row = g + (size_t)src_y * bytes;
+					int yy = py + top + r;
+					if (yy < clip_y0 || yy >= clip_y1)
+						continue;
+					for (int col = 0; col < adv; col++) {
+						bool ink = false;
+						if (glyph_h == CJK_FONT_H / 2) {
+							int src_x = col * 2 + 1;
+							ink = (row[bytes + (src_x >> 3)] & (0x80u >> (src_x & 7))) != 0;
+						} else {
+							ink = (row[col >> 3] & (0x80u >> (col & 7))) != 0;
+						}
+						int xx = px + col;
+						if (ink && xx >= clip_x0 && xx < clip_x1)
+							span(xx, xx + 1, yy, fg);
+					}
+				}
+			}
 		} else {
 			g = font_glyph(f, (uint8_t)cp, &top, &rows);
 			if (g == NULL)
 				fallback_glyph(f, x, y, (uint8_t)cp, fg);
 		}
-		if (g != NULL) {
-			int bytes = cp > 0xFF ? CJK_FONT_ROW_BYTES : (f->w * f->bpp + 7) / 8;
+		if (g != NULL && cp <= 0xFF) {
+			int bytes = (f->w * f->bpp + 7) / 8;
 			for (int r = 0; r < rows; r++, g += bytes) {
 				int yy = py + top + r;
 				if (yy < clip_y0 || yy >= clip_y1)

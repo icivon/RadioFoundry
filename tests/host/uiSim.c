@@ -3,7 +3,7 @@
 // The UI host simulator's command line (docs/spec/ui.md 7):
 //
 //   uiSim [--geom 160x120i5|160x128|128x64|240x320|WxH[iN|m]] [--map K|M|V|F|P] [--scale N] [--out FILE.png]
-//         [--script "ok 4 down ok expect:zone=1"]
+//         [--menu N] [--cjk half|full] [--lean-tools] [--home-pages N] [--script "ok 4 down ok expect:zone=1"]
 //   uiSim --gallery DIR      every screen at every display class: DIR/<geom>/<screen>.png, plus the contact sheets
 //                            in DIR/sheets. A color page is drawn again in each highlight color UI_GALLERY_COLORS
 //                            names (space separated, sim_color_find: "red yellow light_blue"), as
@@ -665,7 +665,9 @@ int main(int argc, char **argv)
 	const sim_geom_t *g = &sim_geoms[0];
 	sim_map_t map = SIM_MAP_K;
 	const char *script = "", *out = NULL;
-	int scale = 2;
+	int scale = 2, menu_rows = -1, cjk_half = -1;
+	bool lean_tools = false;
+	int home_pages = 0;
 	for (int i = 1; i < argc; i++) {
 		const char *a = argv[i];
 		const char *v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -702,14 +704,34 @@ int main(int argc, char **argv)
 		} else if (strcmp(a, "--scale") == 0 && v != NULL) {
 			scale = atoi(v);
 			i++;
+		} else if (strcmp(a, "--menu") == 0 && v != NULL) {
+			menu_rows = atoi(v);	// rows a menu shows a page (hal_display_t menu_rows), 0: the UI's density
+			i++;
+		} else if (strcmp(a, "--cjk") == 0 && v != NULL) {
+			cjk_half = strcmp(v, "half") == 0;
+			i++;
+		} else if (strcmp(a, "--lean-tools") == 0) {
+			lean_tools = true;
+		} else if (strcmp(a, "--home-pages") == 0 && v != NULL) {
+			home_pages = atoi(v);	// Home over this many pages (board_t.home_pages)
+			i++;
 		} else {
-			fprintf(stderr, "usage: uiSim [--geom G] [--map K|M|V|F] [--script S] [--out F.png] [--scale N] | "
-				"--gallery DIR | --sheets DIR [GEOM]\n");
+			fprintf(stderr, "usage: uiSim [--geom G] [--map K|M|V|F] [--menu N] [--cjk half|full] [--lean-tools] "
+				"[--script S] [--out F.png] [--scale N] | --gallery DIR | --sheets DIR [GEOM]\n");
 			return 2;
 		}
 	}
+	// The display options a board selects beyond its class (hal_display_t) and its Tools list (board_t)
+	sim_geom_t own = *g;
+	if (menu_rows >= 0)
+		own.menu_rows = (uint8_t)menu_rows;
+	if (cjk_half >= 0)
+		own.cjk_half = cjk_half != 0;
+	own.lean_tools = own.lean_tools || lean_tools;
+	if (home_pages > 0)
+		own.home_pages = (uint8_t)home_pages;
 	char err[256];
-	sim_reset(g, map);
+	sim_reset(&own, map);
 	bool ok = sim_run(script, err, sizeof err);
 	if (!ok)
 		printf("FAIL %s\n", err);

@@ -446,6 +446,48 @@ PC6, TIM8 CH1, period 256 (unverified). **On V2 and later the LEDs are off below
 different backlight hardware,. The keys
 share the backlight (?).
 
+### 7.4 UI layout
+
+The panel keeps the 128x64 class's layout, with one choice of its own: menus (Hub, Tools, Settings, a settings group and
+the settings' pages) show two rows a page in the 8x16 font (`hal_display_t.menu_rows = 2`) instead of the small font's
+five or six, and the room the two rows leave goes to the menu's own strip and hint row, also in the 8x16 font: the
+title and the hint read at a glance (16 px strip + 2 x 16 px rows + 16 px hint row fill the panel, the rows starting on
+the strip's last pixel).
+
+In Chinese the whole panel takes that layout, lists included: `ui_layout_init` draws them in the 8x16 font too, or the
+8x8 half-size face would sit at the bottom of every cell and lose the strokes of a channel's name. So a list shows two
+rows a page, and the hint row, 16 px tall, holds fewer groups than an 8 px one (the longest hint form is dropped first).
+`gfx_cjk_floor_set` keeps the full face in force for as long as that layout is up, whatever the display selects, and
+`hal_display_t.menu_rows` is what tells the UI the board wants those 16 px lines ([ui.md](ui.md) 1, 2.5).
+
+Those 16 px lines use the one-pixel-stroke face (`CONFIG_CJK_THIN`), because at 16x16 the regular face's two-pixel
+strokes merge into blobs on a 128x64 panel: menu rows, Home's two pages (`bar_cjk_begin`), the strip and the hint row,
+and the list rows. English never leaves the 5x8 font, and the 8 px lines of a page without Chinese keep the regular face.
+
+The layout is the board's, not the language's: the English image draws the same two pages, the same bars and the same
+two-row menus, so the radio looks the same whichever language the user picks.
+
+Home is split over two pages (`board_t.home_pages = 2`), the arrows turning them (`ui_home_key`); the channel knob still
+steps the channel, so the Up/Down on Home setting has nothing to do here. Page 1 is what the eye goes to first, one
+even band each and in the 8x16 font: the channel (its number and name), the last call heard in a digital mode (who, the
+talkgroup and how long ago), and the hint row (P1 quick). Page 2 carries the rest of the one Home, the two bands the
+hint row leaves filled: the talk target with its ID on the upper one, then the chips (timeslot, color code, power and
+the rest) on the lower one, in the 8x16 font too (`ui_layout_t.chips_f`), so the page has no empty space and the
+timeslot, color code and power read across the screen.
+
+The Chinese image is the lean one. `boards/md9600/config.mk` turns off, while `CONFIG_LANG_ZH` is on, satellite
+tracking (`SATELLITE_TLE`), GPS and everything that reports a position (`GPS`, `GPS_SKY`, `DMR_GPS`, `DMR_LRRP`), APRS
+with its AFSK, DMR, receive and iGate parts and the APRS-IS client, and the MMDVM modes (`HOTSPOT` with split duplex,
+`SFR` with its parts, and the USRP audio link), and SNMP, the last service a radio this size needs. Chinese costs about
+56 KB here, so those go first. The glyph table is the GB2312 one (`CONFIG_CJK_GB2312`, 3775 characters: GB2312 level 1's
+3755 common ideographs plus the name list's characters outside it), so a Chinese channel name may use any of them
+instead of drawing a box; the catalog's smaller table is no longer linked. Tools lists no row for a tool the image
+lacks (`board_t.hide_absent_tools`): Position, Hotspot, APRS and Single-freq repeater are gone and the remaining tools
+keep their numbers. The image uses 722,632 B of the 720 KB app FLASH (98.0 %, 14,648 B free) and 95,944 B of RAM, and builds English
+and Chinese only (the other catalogs stay off). The default image is English with every feature the board supports, as
+it ships
+([build-config.md](../build-config.md)).
+
 ---
 
 ## 8. LEDs

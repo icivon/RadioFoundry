@@ -162,6 +162,20 @@ typedef struct {
 	int activity_y, activity_h;
 	int hint_y;
 	int row_h;		// list row height
+	// The chips' font (timeslot, color code, power and the rest): the small font, or the large one on a screen that
+	// has the room for it (Home over pages, where the chips have a band of their own)
+	const font_t *chips_f;
+	// A menu's (SF_MENU) rows where the display asks for a few of them a page (hal_display_t menu_rows): the largest
+	// font that holds them, NULL: the small font as every other list. A face as tall as the full CJK glyph keeps
+	// Chinese strokes whole where the display's half-size face drops them
+	const font_t *menu;
+	int menu_h;		// the menu rows' pitch; they start on the strip's separating pixel
+	int menu_rows;		// rows a menu shows a page, 0: as many as fit (no menu face)
+	// A menu's own strip and hint row, the space its few rows leave: a taller font there, so the title and the hint
+	// read at a glance. NULL: the small font and the layout above, as every other screen
+	const font_t *menu_bar;
+	int menu_strip_h;	// the strip's height while a menu draws
+	int menu_hint_y;	// the hint row's top while a menu draws
 } ui_layout_t;
 
 extern ui_layout_t ui_layout;
@@ -240,6 +254,7 @@ typedef struct {
 	ui_item_fn item;
 	const char *empty;		// shown when count is 0
 	const char *hint;
+	bool menu;			// the screen is a menu (SF_MENU): a bigger row font where the layout has one
 } ui_list_t;
 
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
@@ -256,6 +271,8 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l);
 // The boot screen: the mark, the name, the owner's two boot text lines (empty: left out), board and version
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2);
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s);
+// Home's page on a board with several (board_t.home_pages): dir > 0 the next, else the one before, clamped
+void ui_home_page_step(int dir);
 #if CONFIG_DUAL_WATCH
 // Home while dual watch runs: both channels, each with its frequency, which one PTT uses (PTT) and which one a call is
 // coming in on (RX) or came in on last (Heard)

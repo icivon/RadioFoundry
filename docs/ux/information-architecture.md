@@ -118,7 +118,9 @@ Large-text mode (accessibility, or chosen by the user) shows only the status str
 
 Each Tools item keeps its number on every radio and build, so a key path such as `SELECT`, `6`, `7` (Diagnostics) is
 the same everywhere. An item a radio may not have goes last (Battery, 9, on a mobile), so commonly used items have no
-gaps.
+gaps. A build without Position, Hotspot, APRS or the single-frequency repeater lists those rows dimmed ("Not in this
+build"); a radio whose image leaves them out on purpose sets `board_t.hide_absent_tools`, which drops the rows and
+leaves the remaining numbers as they are.
 
 Contacts, Recent and Messages are the "people" side, Zones, Channels and Tools the "radio" side, Settings the preferences. Nothing operational lives only in Settings (P1).
 

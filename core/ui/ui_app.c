@@ -1164,6 +1164,12 @@ bool ui_home_key(const input_event_t *ev)
 		// Settings > Keys > Up/Down on Home: the channel (default), the zone, or the talk target (DMR channels). The
 		// arrow keys only: the channel knob always steps the channel, so the two can do different jobs (#25)
 		bool arrows = ev->action != ACT_ENC_STEP;
+		// A Home over pages: the arrows turn them, the knob still steps the channel (board_t.home_pages)
+		if (arrows && board.home_pages >= 2) {
+			ui_home_page_step(-nav_dir(ev));	// Down turns to the next page, Up back
+			ui_dirty();
+			return true;
+		}
 		if (arrows && !view->vfo && ui_st.updown == 1) {
 			zone_step(nav_dir(ev));
 			return true;
@@ -1925,6 +1931,7 @@ static void list_draw(const ui_scr_def_t *d)
 	l.top = &f->top;
 	l.item = d->item;
 	l.empty = tr(d->empty);
+	l.menu = (d->flags & SF_MENU) != 0;
 	l.hint = (d->flags & SF_HINT_FN) ? d->hint_fn() : tr(d->hint);
 	l.body = d->body != NULL ? d->body() : NULL;
 	if ((d->flags & SF_FILTER) && filter_keys[0]) {

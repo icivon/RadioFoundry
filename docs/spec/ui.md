@@ -37,7 +37,12 @@ color. A 16-color board may keep only the safe area in RAM (`hal_display_t.fb_sa
 to the pixel, the board paints the insets when that color changes, and captures (`gfx_read_rgb565`,
 `gfx_read_packed`, the debug link's screenshot) give the whole panel. At 160x120i5 a list shows 7 rows, at 160x128 7, at
 240x320i10x5 11, at 128x64 5; the 160 px class shows 5 of them while a wide language is in use, whose lines are 16 px
-high (2.5). The 240 px class keeps 6 px between rows and a separate title row;
+high (2.5). A board may ask for fewer rows in its menus (`hal_display_t.menu_rows`, `SF_MENU`): Hub, Actions, Tools,
+Settings, a settings group and the settings' own pages then take the largest font that holds that many, the rows
+starting on the strip's separating pixel. What the rows leave goes to the menu's own strip and hint row, in the largest
+font two of them fit, so the title and the hint read at a glance. At 128x64 that is two rows in the 8x16 font, a line
+tall enough for the full CJK glyph, with the strip and the hint row in that face too (16 + 2 x 16 + 16 px fit the
+panel exactly). The 240 px class keeps 6 px between rows and a separate title row;
 `uiSim --layout` fails a class whose row pitch drops below these. A narrow portrait panel (120x160) keeps the 128 px
 class's small font (24 characters a line) and takes the 160 px class's channel and talk target fonts. Home's Activity region shows the last caller on two lines
 (name, then "TG 91 11s ago") where it has the rows for them, else one line where the name gives way first; a single
@@ -87,6 +92,11 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
 - While a VFO frequency is being typed in dual watch, its selected pane shows the digits and blanks for the remaining
   places in place of the old frequency, including on Large text Home. The other pane keeps its frequency. Back removes
   a digit; OK or # tunes the selected pane.
+- A small panel's Home can be split over pages instead (`board_t.home_pages`): page 1 is what the eye goes to first,
+  the channel, the last call heard and the hint row, one even band each and in the large font; the pages after it carry
+  what the one Home shows besides them (the talk target with its ID on the upper band, the timeslot, color code and
+  power on the lower one, where the chips draw in the large font: `ui_layout_t.chips_f`). The arrows
+  turn the pages, and the channel knob still steps the channel, so Settings > Keys > Up/Down on Home isn't listed there.
 - The RX and TX screens put the number in the title ("TG 91") and the talkgroup's or contact's name on a line of its
   own; a talker alias takes two lines when it needs them. A private call's title says "Private" where a group call's
   says "TG": "Private 9991234" while transmitting (just "Private" where that doesn't fit), "Private to you" or
@@ -391,15 +401,20 @@ shown as it is. The tables are built by `tools/i18n.py` from the marks and `core
 | Switching | At once, no restart; nothing caches translated text. Stored in `settings_t.lang` ([settings-store.md](settings-store.md) 3); a stored language the image lacks reads as English |
 | Default | Until the user picks one (the setting empty, also after a factory reset), the build's default: the language whose `CONFIG_LANG_DEFAULT_<CODE>` is on, else English. Picking English stores `en`, so it stays English in any build. The web flasher sets the switch from its Radio language choice |
 | Characters | One byte a character: ASCII, the glyph bytes of `font.h`, and Latin-1 0xA0..0xFF. The fonts carry the Latin-1 glyphs only in a build with a language (`CONFIG_LANG_ANY`); the 5x8 font has none. Without them a Latin-1 byte is drawn as its letter without the accent ("Espanol"), so names stay readable |
-| CJK languages | A language whose script the fonts have no glyph for (Chinese, `CONFIG_LANG_ZH`) writes its catalog in UTF-8 instead, marked by an `X-Glyphs: utf8` header. The text layer decodes a character at a time (`gfx_utf8_next`), draws it from the CJK face (`core/ui/cjk_font_data.c`, one 16x16 glyph per character the catalogs use, built by `tools/cjkfont.py`), and advances 16 px; Latin and digits in the same line keep their font's cell. The 16 px cell is the height of the 8x16 font: in a larger font it sits at the bottom of the cell, on the Latin baseline. A line must therefore be 16 px high, and while a wide language is in use the text layer's layouts move up to a font that tall: the 240 px class moves its text pages from 6x12 to 8x16, and the 160 px class (160x120, 160x128) moves lists, labels, the status strip, the hints and the text pages too, which costs Home its zone line and a 160x120 panel 2 of its 7 list rows (`ui_layout_init`). English and Spanish keep the tighter layout in the same image. A line still drawn in a font shorter than 16 px clips the glyph's top rows (`gfx_text`), so a 128x64 layout, which cannot afford 16 px lines at all, leaves `CONFIG_LANG_ZH` off (`BOARD_UNSUPPORTED`). A character with no glyph is a box. Text is cut at the end, whole characters only (`gfx_text_fit`), and a line may wrap after any CJK character (`wrap_line`): neither ever splits a character |
+| CJK languages | A language whose script the fonts have no glyph for (Chinese, `CONFIG_LANG_ZH`) writes its catalog in UTF-8 instead, marked by an `X-Glyphs: utf8` header. The text layer decodes a character at a time (`gfx_utf8_next`) and draws it from the generated CJK face (`core/ui/cjk_font_data.c`, one 16x16 glyph per character the catalogs use, built by `tools/cjkfont.py`). By default it advances 16 px; a display can select half-size glyphs in `hal_display_t`, which are reduced from 16x16 to 8x8 and advance 8 px. The glyph sits at the bottom of the text cell on the Latin baseline; `ui_layout_init` uses the selected glyph height for wide-language lines. Full-size glyphs move the 240 px text pages from 6x12 to 8x16, and the 160 px class (160x120, 160x128) moves lists, labels, the status strip, hints and text pages too, costing Home its zone line and a 160x120 panel 2 of its 7 list rows. Half-size glyphs fit in an 8 px line, so a 128x64 layout can use Chinese without changing its row pitch. A menu keeps
+the row font its board asks for (`hal_display_t.menu_rows`) and draws the full glyph in any row tall enough for it,
+so Chinese stays legible where the display's face is the half-size one; a board that asks for those rows may take the
+whole layout up in a wide language, lists, strip and hint row included (16 px lines, two list rows on a 64 px panel),
+and `gfx_cjk_floor_set` then keeps the full face in force for every line. Those rows may draw a second face with
+one-pixel strokes (`CONFIG_CJK_THIN`, generated at a lighter weight) where the bold face's two-pixel strokes fill in;
+the regular face stays everywhere else. English and Spanish keep their existing layout. A character with no glyph is a box. Text is cut at the end, whole characters only (`gfx_text_fit`), and a line may wrap after any CJK character (`wrap_line`): neither ever splits a character |
 | Lengths | A translation may be longer than its English. Text goes into fixed buffers through `str_copy` or `sb_str`, which cut it; a row too long for the screen is shortened as any row is (`gfx_text_fit`, text alternates) |
 | Not translated | Search words of the settings (Find matches the English words and the shown name), debug link names and values, protocol text sent off the radio (APRS, the debug link). The canned text messages are the exception: sent in the language in use |
 
-A panel whose words stay shorter than 16 px needs its own CJK face and a layout to go with it. The face is a
-hand-tuned bitmap at that line height: an outline font scaled to 12x12 loses the strokes of all but the simplest
-characters (`tools/cjkfont.py`). It needs an advance width and row pitch of its own in `ui_layout_init`, and every
-screen that draws words needs checking at the new pitch. The generated 16x16 face is cropped there and cannot be
-reused, so a board with such a panel keeps `CONFIG_LANG_ZH` unsupported until a face with a suitable license exists.
+A panel whose words stay shorter than 16 px can select the generated face's 8x8 half-size raster through
+`hal_display_t.cjk_glyph_scale`. The text layer samples one center pixel from each 2x2 source block, avoiding the stroke
+thickening caused by combining pixels. The selected width and height are used for measuring, drawing and layout. Other
+glyph sizes need a suitable face and a matching layout.
 
 ## 3. Key meanings
 
@@ -415,7 +430,8 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
 | digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (a toast for now); nothing while PTT keys the radio |
 | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
 
-Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on Home change the
+Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on a Home over pages turn
+them instead (`board_t.home_pages`). Up / Down on Home change the
 channel (Settings > Keys > Up/Down on Home: or the zone, or on a DMR channel the talk target, stepping through the
 channel's contact and its listen list; the arrow keys only: the channel knob, ENC_STEP, always steps the channel or the
 VFO frequency, #25), USER_1 / USER_4 the zone, USER_3 the power, long USER_3 speaks the status (a
@@ -658,7 +674,11 @@ Geometries: `160x120i5` (160x120 visible, 5 px inset left and right), `160x128` 
 `240x320i10x5` (16 colors, insets 10 px left and right, 5 px top and bottom), `128x64` (mono), `240x320`, or any
 `WxH`, `WxHiN` (inset N all round), `WxHiNxM` (N left and right, M top and bottom), `WxHm` (mono). The 240 px classes
 draw the anti-aliased fonts (`CONFIG_FONT_AA`), and `240x320i10x5` the larger text too
-(`CONFIG_FONT_BIG`); the others the bitmap ones. Script tokens:
+(`CONFIG_FONT_BIG`); the others the bitmap ones. A render of one board's own layout adds the display options that board
+selects: `--menu N` gives menus that many rows a page (`hal_display_t.menu_rows`), `--cjk half` the half-size CJK face
+(`hal_display_t.cjk_glyph_scale`), `--home-pages N` a Home over that many pages (`board_t.home_pages`) and `--lean-tools`
+the Tools list without a row for a tool the image lacks (`board_t.hide_absent_tools`); `UI_LANG=<code>` builds a language
+in and renders in it. Script tokens:
 
 | Token | Meaning |
 |---|---|
@@ -673,6 +693,7 @@ draw the anti-aliased fonts (`CONFIG_FONT_AA`), and `240x320i10x5` the larger te
 | `shot:<name>` | save the screen |
 | `offfailed` | the auto power off didn't cut the power (`UI_EV_POWER_OFF_FAILED`) |
 | `worst` | worst-case codeplug content from here on (`sim_worst`: 16-character names, 8-digit talkgroups, 7-digit IDs, channels 985-1024, 80-channel zones) |
+| `chname:<n>,<name>` | stored channel n's name (`_` = space), whatever its kind: a render of a name in another script, a Chinese one for instance |
 | `power:<n>` | the radio's power level index |
 | `expect:<key>=<value>` | check: `screen focus depth count zone pos vfo freq mode tx txid txpriv talk locked query banner toast power sq ts cc temporary writes checks sent text scanning privacy hearall monitor hotspot beeps radio_tot radio_backlight beep pttblock poweroff wake usbnet set<id>` (`wake` 1 when a banner or the emergency screen asked for the backlight since the last check, `beep` the last beep kind, `set<id>` a setting's stored value; `_` = space, `*` = anything) |
 

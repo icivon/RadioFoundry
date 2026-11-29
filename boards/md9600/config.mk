@@ -62,6 +62,30 @@ MAXIMAL_SKIP := NET_PPP LANG_ES LANG_IT LANG_FR LANG_ZH
 MAXIMAL_VARS := CONFIG_SATELLITE_TLE=n
 # English only (the owner's choice, 2026-11-03)
 CONFIG_LANG_ES ?= n
+# Chinese costs about 56 KB here and the image is within 44 KB of app FLASH, so a Chinese build gives up satellite
+# tracking, the same 28 KB the maximal build leaves out: the glyph table keeps its channel-name characters
+# (tools/cjk_names_zh.txt), which is what Chinese names and place names need. The default image keeps the tracker
+ifeq ($(CONFIG_LANG_ZH),y)
+CONFIG_SATELLITE_TLE ?= n
+# The Chinese image is the lean one: no GPS and nothing that reports a position (DMR position, LRRP), no APRS, and no
+# MMDVM/hotspot (the hotspot, split duplex and the SFR modes). Each switch's own children follow it
+CONFIG_GPS ?= n
+CONFIG_DMR_GPS ?= n
+CONFIG_DMR_LRRP ?= n
+CONFIG_APRS ?= n
+CONFIG_HOTSPOT ?= n
+CONFIG_SFR ?= n
+CONFIG_NET_USRP ?= n
+# SNMP is the last service a radio of this size needs, and the Chinese image has 6.7 KB left of app FLASH: without it
+# the image keeps 15 KB free for the next change (8,608 B here)
+CONFIG_SNMP ?= n
+# The menu rows draw the full 16 px cell, where the bold face's two-pixel strokes read as blobs: the one-pixel-stroke
+# face keeps the strokes of 汉字 apart (core/ui/cjk_font_thin_data.c, about 26 KB)
+CONFIG_CJK_THIN ?= y
+# Channel names may use any of GB2312 level 1's 3755 common ideographs: the bigger table (core/ui/cjk_font_gb_data.c,
+# about 128 KB) stands in for the catalog's own, so a name with a character the UI strings never use isn't a box
+CONFIG_CJK_GB2312 ?= y
+endif
 # The maximal configuration leaves the other languages and their fonts (about 110 KB) out of its flash check.
 CONFIG_RX_EXT ?= n
 BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and an IF chain, no single receiver chip)

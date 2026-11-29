@@ -191,6 +191,10 @@ def main():
     ap.add_argument("--spdx", required=True, help="the font data's SPDX license identifier (e.g. OFL-1.1)")
     ap.add_argument("--out-c", required=True, help="the C file to write")
     ap.add_argument("--out-png", help="a preview image to write")
+    ap.add_argument("--guard", default="CONFIG_LANG_ZH",
+                    help="the preprocessor symbol the tables are built under (default CONFIG_LANG_ZH)")
+    ap.add_argument("--prefix", default="cjk_font",
+                    help="the tables' name prefix (default cjk_font): a second face uses its own")
     args = ap.parse_args()
 
     if not args.po and not args.text:
@@ -245,18 +249,18 @@ def main():
             f.write(("//   %s" % line).rstrip() + "\n")
         f.write("\n")
         f.write('#include "cjk_font.h"\n\n')
-        f.write("#if CONFIG_LANG_ZH\n")
-        f.write("const uint16_t cjk_font_cp[] = {\n")
+        f.write("#if %s\n" % args.guard)
+        f.write("const uint16_t %s_cp[] = {\n" % args.prefix)
         for i, (cp, _, _) in enumerate(glyphs):
             f.write("\t0x%04X,%s" % (cp, "\n" if i % 8 == 7 or i == len(glyphs) - 1 else " "))
         f.write("};\n\n")
-        f.write("const uint8_t cjk_font_bits[] = {\n")
+        f.write("const uint8_t %s_bits[] = {\n" % args.prefix)
         for cp, ch, rows in glyphs:
             f.write("\t/* U+%04X \"%s\" */\n" % (cp, c_bytes(ch)))
             for row in rows:
                 f.write("\t" + ", ".join("0x%02X" % b for b in row) + ",\n")
         f.write("};\n\n")
-        f.write("const uint16_t cjk_font_count = %d;\n" % len(glyphs))
+        f.write("const uint16_t %s_count = %d;\n" % (args.prefix, len(glyphs)))
         f.write("#endif\n")
 
     print("cjkfont: %d glyphs of %dx%d, %d bytes of bitmap, %d bytes of code points"

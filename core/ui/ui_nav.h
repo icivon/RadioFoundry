@@ -60,6 +60,7 @@ typedef enum {
 #define SF_FIND		0x10u	// digits type the query (Find)
 #define SF_NO_STRIP	0x20u	// no status strip while the radio is idle (About: the owner's call); RX / TX bring it back
 #define SF_HINT_FN	0x40u	// the hint is built when drawn (hint_fn), not a marked text (hint)
+#define SF_MENU		0x80u	// a menu (Hub, Settings, Tools, a settings group): rows in the layout's menu font where it has one
 
 typedef struct {
 	uint8_t scr;

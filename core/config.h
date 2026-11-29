@@ -207,6 +207,16 @@
 #ifndef CONFIG_CJK_GLYPHS
 #define CONFIG_CJK_GLYPHS		CONFIG_LANG_ZH
 #endif
+// A second face with one-pixel strokes (cjk_font_thin_data.c), drawn where a line is the full 16 px cell: about 26 KB,
+// for a display whose bold face reads too heavy in its menus (docs/build-config.md). Needs CONFIG_LANG_ZH
+#ifndef CONFIG_CJK_THIN
+#define CONFIG_CJK_THIN			0
+#endif
+// A bigger table with GB2312 level 1's common ideographs as well (cjk_font_gb_data.c, about 128 KB), so Chinese channel
+// names may use any of them; it stands in for cjk_font_data.c. Needs CONFIG_CJK_GLYPHS
+#ifndef CONFIG_CJK_GB2312
+#define CONFIG_CJK_GB2312		0
+#endif
 #define CONFIG_LANG_ANY			(CONFIG_LANG_ES || CONFIG_LANG_IT || CONFIG_LANG_FR || CONFIG_LANG_ZH)
 // The language the radio starts in until the user picks one (CONFIG_LANG_DEFAULT_<CODE>, needs its CONFIG_LANG_<CODE>):
 // all 0 = English

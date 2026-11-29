@@ -9,7 +9,9 @@
 #include "i18n.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
-#include "cjk_font.h"	// CJK_FONT_H: the line height a CJK language needs (CONFIG_LANG_ZH)
+#if CONFIG_LANG_ZH
+#include "cjk_font.h"		// CJK_FONT_H: a menu row tall enough for the full glyph draws it whole
+#endif
 #include "config.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds: the mode word
 #if CONFIG_DMR_TRUNK
@@ -214,17 +216,24 @@ void ui_layout_init(void)
 		L->tiny = &font_5x8; L->small = &font_5x8; L->medium = f6; L->large = f8;
 	}
 
+	// What this layout asks of the CJK face (below): the floor of the last one goes first
+	gfx_cjk_floor_set(false);
+	bool cjk16 = false;		// every line 16 px tall: a wide language on the compact panel whose menus are drawn so
 #if CONFIG_LANG_ZH
-	// A CJK character is 16 px tall (core/ui/cjk_font.h), so a line that may hold Chinese needs a 16 px font, and only
-	// while the language in use is a wide one: English and Spanish keep the tighter layout in the same build. Where the
-	// layout already draws its words in one (the 240 px class), only the smallest font, which text pages use, moves up to
-	// it. Where it draws them in the 6x12 font (the 160 px class), those words move up to the 8x16 one, which costs Home
-	// its zone line and a list two rows on a 160x120 panel (docs/spec/ui.md 2.5). A 128x64 panel has no room for a 16 px
-	// line at all: its layout stays as it is and the board must not build the language in (BOARD_UNSUPPORTED,
-	// docs/build-config.md)
+	// A line that may hold CJK needs to fit the selected glyph height, and only while a wide language is in use.
+	// English and Spanish keep the tighter layout in the same build. Full-size glyphs move the 160 px class up to 8x16;
+	// a half-size face fits the existing 8 px line without changing the layout.
 	if (lang_wide(lang_current())) {
-		if (L->small->h >= CJK_FONT_H) {
-			if (L->tiny->h < CJK_FONT_H)
+		int glyph_h = gfx_cjk_glyph_size();
+		if (gfx_menu_rows() > 0 && w < 150 && h < 150) {
+			// The 128x64 class, whose board already draws its menus in the large font: in a wide language the lists,
+			// the strip and the hint row take it too, or the 8x8 face loses a channel name's strokes. The strip's
+			// separating pixel goes to the rows: 16 + 2 x 16 + 16 fill the panel, as the menus already do
+			L->small = f8;
+			L->tiny = f8;
+			cjk16 = true;
+		} else if (L->small->h >= glyph_h) {
+			if (L->tiny->h < glyph_h)
 				L->tiny = L->small;
 		} else if (w >= 150) {		// the 160 px class: 8x16 for lists, labels, the strip and the hints
 			L->small = f8;
@@ -232,12 +241,51 @@ void ui_layout_init(void)
 		}
 	}
 #endif
+	if (cjk16)
+		gfx_cjk_floor_set(true);	// every line is as tall as the full glyph: none may take the half-size face
 
 	// A pixel between the status strip and what is below it, and a pixel between list rows on displays 100 px and
 	// higher (3 on tall ones, 6 in the 240 px class): easy to read comes before one more row
 	bool tall = h >= UI_TALL_PX;
-	L->strip_h = L->small->h + 1;
+	L->chips_f = L->small;	// the chips draw small, unless a screen sets them a band of their own
+	L->strip_h = L->small->h + (cjk16 ? 0 : 1);
 	L->hint_y = h - L->small->h;
+	// A menu (SF_MENU) keeps its rows few and far apart where the display asks for that (hal_display_t menu_rows): the
+	// largest font that holds that many, the rows taking the strip's separating pixel. On the 128x64 class that is the
+	// 8x16 font, whose line is the full CJK glyph too: Chinese keeps its strokes there where the half-size face drops
+	// them. What the rows leave goes to the menu's own strip and hint row, in the largest font two of them fit: the
+	// title and the hint read at a glance where the list has no room for words. Every other display keeps the small
+	// font and as many rows as fit
+	L->menu = NULL;
+	L->menu_h = 0;
+	L->menu_rows = 0;
+	L->menu_bar = NULL;
+	L->menu_strip_h = L->strip_h;
+	L->menu_hint_y = L->hint_y;
+	if (gfx_menu_rows() > 0 && !cjk16) {		// cjk16 already gives every screen those rows and those bars
+		int n = gfx_menu_rows();
+		int bars = 2 * L->small->h;		// room kept for the bars: at least the small font's
+		const font_t *mf = L->large;
+		if (mf->h * n + bars > h)
+			mf = L->medium;
+		if (mf->h * n + bars > h)
+			mf = L->small;
+		if (mf->h * n + bars <= h) {
+			const font_t *bf = L->large;
+			if (bf->h * 2 + mf->h * n > h)
+				bf = L->medium;
+			if (bf->h * 2 + mf->h * n > h)
+				bf = L->small;
+			L->menu = mf;
+			L->menu_h = mf->h;
+			L->menu_rows = n;
+			if (bf != L->small && bf->h * 2 + mf->h * n <= h) {
+				L->menu_bar = bf;		// a taller face than the small one: worth its own geometry
+				L->menu_strip_h = bf->h + 1;	// the rows start on its last pixel
+				L->menu_hint_y = h - bf->h;
+			}
+		}
+	}
 	int y = L->strip_h;
 	// Rows that are dropped when the display is short: the zone line, then the separator
 	int need = L->small->h + L->large->h + L->medium->h + L->small->h + 2 + L->small->h;
@@ -398,13 +446,70 @@ static bool strip_fits(const font_t *f, int lx, int rx, const char *word)
 	return lx + gfx_text_width(f, word) + 2 * f->w <= rx;
 }
 
+// A screen with bars of its own: a menu's taller strip and hint row (ui_layout.menu_bar), or Home's page 1, whose hint row
+// is a band of its own. Set while such a screen draws, so every piece that draws a bar uses the same font and geometry:
+// the strip font and height, and the hint row's font and top
+static const font_t *bar_top_f;		// NULL: the small font, and the layout's own strip
+static int bar_top_h;
+static const font_t *bar_bot_f;		// NULL: the small font, and the layout's own hint row
+static int bar_bot_y;
+
+static const font_t *bar_font(void)
+{
+	return bar_top_f != NULL ? bar_top_f : ui_layout.small;
+}
+
+static int bar_strip_h(void)
+{
+	return bar_top_f != NULL ? bar_top_h : ui_layout.strip_h;
+}
+
+static int bar_hint_y(void)
+{
+	return bar_bot_f != NULL ? bar_bot_y : ui_layout.hint_y;
+}
+
+static const font_t *hint_font(void)
+{
+	return bar_bot_f != NULL ? bar_bot_f : ui_layout.small;
+}
+
+// A bar as tall as the full CJK glyph draws Chinese at full size, like a menu row (and from the thin face, where built)
+static bool bar_cjk_begin(const font_t *f)
+{
+#if CONFIG_LANG_ZH
+	if (f->h >= CJK_FONT_H) {
+		gfx_cjk_scale_set(HAL_CJK_GLYPH_SCALE_FULL);
+#if CONFIG_CJK_THIN
+		gfx_cjk_face_thin(true);
+#endif
+		return true;
+	}
+#else
+	(void)f;
+#endif
+	return false;
+}
+
+static void bar_cjk_end(bool on)
+{
+	if (!on)
+		return;
+#if CONFIG_CJK_THIN
+	gfx_cjk_face_thin(false);
+#endif
+	gfx_cjk_scale_set(-1);
+}
+
 // The pill shows st instead of v->state: the hotspot screen shows what the hotspot does without a copy of the whole
 // view on the UI task's stack (the UI task's deepest path, stack check)
 static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix, const char *name)
 {
 	ui_strip_draws++;
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
+	const font_t *f = bar_font();
+	int sh_top = bar_strip_h();
+	bool bcjk = bar_cjk_begin(f);
 	int w = gfx_width();
 	int ph = f->h;		// the pill: one text cell high
 	bool titled = prefix != NULL || name != NULL;
@@ -447,7 +552,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 			// strip is the screen's background, so no strip color shows beside the left end. On the right a black
 			// edge follows the curve: RX, TX and NO TX are close in lightness to every strip color (NO TX on orange
 			// nearly equal)
-			int pad = f->w >= 8 ? 4 : 3, h = L->strip_h;
+			int pad = f->w >= 8 ? 4 : 3, h = sh_top;
 			int pw = gfx_text_width(f, word) + 2 * pad;
 			gfx_fill(0, 0, pw / 2, h, ui_col.bg);
 			gfx_fill(2, 0, pw - 4, h, pbg);
@@ -528,7 +633,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 			ui_col.dim = sfg;	// the title's prefix, normally dim, in the strip's one text color
 		ui_draw_title(f, x, ty, (rx < w ? rx - f->w / 2 : w) - x, prefix, name, sfg);
 		ui_col.dim = dim;
-		return L->strip_h;
+		bar_cjk_end(bcjk);
+		return sh_top;
 	}
 	// Left side: the mode, and one mode word when there is room for it with a space either side. In dual watch the
 	// mode is the selected channel's (the tuned one alternates) and the word is DUAL
@@ -579,13 +685,16 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		}
 	}
 #endif
-	if (!titled)
-		return L->strip_h;
+	if (!titled) {
+		bar_cjk_end(bcjk);
+		return sh_top;
+	}
 	// Tall display: the title on its own row, underlined
-	int y = L->strip_h;
+	int y = sh_top;
 	gfx_fill(0, y, w, f->h + 2, ui_col.bg);
 	ui_draw_title(f, 0, y + 1, w, prefix, name, ui_col.fg);
 	gfx_hline(0, y + f->h + 1, w, ui_col.line);
+	bar_cjk_end(bcjk);
 	return y + f->h + 2;
 }
 
@@ -704,13 +813,31 @@ static const char *key_names(const char *text, char *out, size_t cap, bool hint)
 	for (const char *p = text; *p && n + 1 < cap; p++) {
 		bool start = p == text || alt_mark(p[-1]) || (p - text >= 2 && p[-1] == ' ' && p[-2] == ' ');
 		if (start && !digits && *p >= '0' && *p <= '9') {
-			// Drop the group and one of the two-space separators around it
-			while (p[1] && !alt_mark(p[1]) && !(p[1] == ' ' && p[2] == ' '))
-				p++;
-			if (n >= 2 && out[n - 1] == ' ' && out[n - 2] == ' ')
-				n -= 2;
-			else if (p[1] == ' ' && p[2] == ' ')
-				p += 2;
+			// A group of keys this radio doesn't have: its range ("1-7", "0-9") goes, what the group says after it
+			// stays ("1-7 open" -> "open"), so the hint keeps its verb. A group that is only a range goes whole, with
+			// one of the two-space separators around it
+			const char *q = p;
+			while ((*q >= '0' && *q <= '9') || *q == '-' || *q == ',' || *q == '+')
+				q++;
+			while (*q == ' ')
+				q++;
+			if (*q == 0 || alt_mark(*q) || (*q == ' ' && q[1] == ' ')) {
+				const char *e = p;
+				while (*e && !alt_mark(*e) && !(*e == ' ' && e[1] == ' '))
+					e++;
+				if (n >= 2 && out[n - 1] == ' ' && out[n - 2] == ' ') {
+					n -= 2;
+					p = e - 1;
+				} else if (*e == ' ' && e[1] == ' ') {
+					p = e + 1;		// the loop's p++ lands past the separator
+				} else {
+					p = e - 1;
+				}
+				continue;
+			}
+			for (; *q && !alt_mark(*q) && !(*q == ' ' && q[1] == ' ') && n + 1 < cap; q++)
+				out[n++] = *q;
+			p = q - 1;			// the loop's p++ lands on the group's separator (or its end)
 			continue;
 		}
 		bool alone = (p == text || p[-1] == ' ' || alt_mark(p[-1])) && (p[1] == 0 || p[1] == ' ' || alt_mark(p[1]));
@@ -737,8 +864,9 @@ void ui_draw_hint(const char *text, bool toast)
 #endif
 	// The key names go into each alternate once it is picked, in buffers this function has anyway: no static (RAM is
 	// tight on some radios) and no more stack (the UI task's deepest chain runs through here, docs/dev/stack-check.md)
-	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
+	const font_t *f = hint_font();
+	int hy = bar_hint_y();
+	bool bc = bar_cjk_begin(f);
 	int w = gfx_width();
 	char fit[64];
 	color_t bg = toast ? ui_col.fg : ui_col.hint_bg;
@@ -764,7 +892,7 @@ void ui_draw_hint(const char *text, bool toast)
 			memcpy(first, second, sizeof first);	// the rest below may point into it, and second is reused
 		}
 		const char *rest = wrap_line(f, first, w - 2, fit, sizeof fit);
-		int y = L->hint_y, top = y;
+		int y = hy, top = y;
 		second[0] = 0;
 		if (*rest) {
 			// Two lines: the first ends at a word, the rest goes below it
@@ -781,11 +909,12 @@ void ui_draw_hint(const char *text, bool toast)
 			gfx_text_fit(f, second, w - 2, fit, sizeof fit);
 			gfx_text(f, (w - gfx_text_width(f, fit)) / 2, y + f->h, fit, fg);
 		}
+		bar_cjk_end(bc);
 		return;
 	}
-	gfx_fill(0, L->hint_y, w, gfx_height() - L->hint_y, bg);
+	gfx_fill(0, hy, w, gfx_height() - hy, bg);
 	if (gfx_bpp() == 1)
-		gfx_hline(0, L->hint_y, w, ui_col.line);
+		gfx_hline(0, hy, w, ui_col.line);
 	// The longest alternate whose groups fit side by side (or the shortest there is)
 	char form[64], left[64], right[24];
 	bool more = true;
@@ -813,12 +942,13 @@ void ui_draw_hint(const char *text, bool toast)
 		rw = w - 2 * margin;
 	if (right[0]) {
 		gfx_text_fit(f, right, rw, fit, sizeof fit);
-		gfx_text(f, w - margin - gfx_text_width(f, fit), L->hint_y, fit, fg);
+		gfx_text(f, w - margin - gfx_text_width(f, fit), hy, fit, fg);
 	}
 	if (left[0]) {
 		gfx_text_fit(f, left, w - 2 * margin - (right[0] ? rw + f->w : 0), fit, sizeof fit);
-		gfx_text(f, margin, L->hint_y, fit, fg);
+		gfx_text(f, margin, hy, fit, fg);
 	}
+	bar_cjk_end(bc);
 }
 
 // --- boot splash ---
@@ -1018,7 +1148,7 @@ static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
 }
 
 #if CONFIG_DMR
-static void draw_talk_dmr(const radio_view_t *v, bool label_first);
+static void draw_talk_dmr(const radio_view_t *v, bool label_first, const font_t *f);
 static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
 #endif
 
@@ -1108,18 +1238,19 @@ static void draw_place(const radio_view_t *v, const ui_state_t *s)
 		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, ui_col.warn);
 }
 
-static void draw_talk(const radio_view_t *v, bool label_first)
+// The talk line at y = ui_layout.talk_y, in the font the caller picks: on a Home over pages the whole band is as tall as
+// the large font, so the target draws at the full size there (a Chinese name in the medium font would be the half face)
+static void draw_talk(const radio_view_t *v, bool label_first, const font_t *f)
 {
 #if CONFIG_DMR
 	if (v->ch.mode == RADIO_MODE_DMR) {
-		draw_talk_dmr(v, label_first);
+		draw_talk_dmr(v, label_first, f);
 		return;
 	}
 #else
 	(void)label_first;
 #endif
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->medium;
 	char buf[60];	// a channel's three forms: up to 57 bytes ("1296.94375 MHz +300.125M" ...)
 	sbuf_t b;
 	sb_init(&b, buf, sizeof buf);
@@ -1226,14 +1357,19 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 static void draw_chips_t3(const radio_view_t *v);
 #endif
 
+// Where the chips ended, as the last one was drawn: past the display's, the row was drawn clipped (a chip that doesn't
+// check its room first), and the caller may draw it again in a smaller font. 0: no chip row
+static int chips_w;
+
 static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
+	const font_t *f = L->chips_f;
 	int w = gfx_width();
 	char buf[48];
 	sbuf_t b;
 	int x = 0, y = L->chips_y;
+	chips_w = 0;
 
 #if CONFIG_DMR_TRUNK
 	if (v->t3.sys != 0) {
@@ -1256,8 +1392,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 			sb_str(&b, "SQ");
 			sb_u32(&b, v->squelch, 1);
 			if (x + gfx_text_width(f, buf) <= w)
-				gfx_text(f, x, y, buf, ui_col.fg);
+				x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 		}
+		chips_w = x;
 		return;
 	}
 	bool pw_temp = v->power != channel_power(v);
@@ -1271,8 +1408,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, "NAC ");
 		sb_hex(&b, v->p25.rx_nac, 3);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
+		chips_w = x;
 		return;
 	}
 	if (v->ch.mode == RADIO_MODE_NXDN) {
@@ -1286,8 +1424,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_u32(&b, v->nxdn.tx_ran, 1);
 		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
+		chips_w = x;
 		return;
 	}
 	sb_init(&b, buf, sizeof buf);
@@ -1322,7 +1461,8 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 	sb_str(&b, "SQ");
 	sb_u32(&b, v->squelch, 1);
 	if (x + gfx_text_width(f, buf) <= w)
-		gfx_text(f, x, y, buf, ui_col.fg);
+		x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
+	chips_w = x;
 }
 
 // RX signal meter: segments for -120 .. -60 dBm
@@ -1695,10 +1835,8 @@ static bool dmr_call_screen(const radio_view_t *v)
 // during the reply window. Icons, not words, so a small display keeps room for the label (#336)
 static bool ui_st_dmr_off;		// ui_state_t.dmr_off of the frame being drawn
 
-static void draw_talk_dmr(const radio_view_t *v, bool label_first)
+static void draw_talk_dmr(const radio_view_t *v, bool label_first, const font_t *f)
 {
-	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->medium;
 	const radio_dmr_view_t *d = &v->dmr;
 	char buf[88], fit[48];
 	sbuf_t b;
@@ -1708,8 +1846,8 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
 	// the reply window's icon inverted, so it stands out on a monochrome display as well. No space after either icon,
 	// on purpose: the glyph's own blank column (or the inverted cell) sets it apart, and the space is one more
 	// character of the label on a small display
-	int x = d->reply_active ? gfx_text_bg(f, 0, L->talk_y, GLYPH_REPLY, ui_col.bg, ui_col.warn)
-		: gfx_text(f, 0, L->talk_y, GLYPH_ARROW, ui_col.dim);
+	int x = d->reply_active ? gfx_text_bg(f, 0, ui_layout.talk_y, GLYPH_REPLY, ui_col.bg, ui_col.warn)
+		: gfx_text(f, 0, ui_layout.talk_y, GLYPH_ARROW, ui_col.dim);
 	size_t room = x < w ? (size_t)((w - x) / f->w) : 0;
 	sb_init(&b, buf, sizeof buf);
 	if (v->ch.kind != CODEPLUG_KIND_NONE && !codeplug_kind_built(v->ch.kind)) {
@@ -1742,7 +1880,7 @@ static void draw_talk_dmr(const radio_view_t *v, bool label_first)
 	}
 	// Too wide: the shorter alternate (a talkgroup's label cut, then dropped; a contact its ID), never a smaller font
 	gfx_text_fit(f, buf, w - x, fit, sizeof fit);
-	gfx_text(f, x, L->talk_y, fit, c);
+	gfx_text(f, x, ui_layout.talk_y, fit, c);
 }
 
 #if CONFIG_DMR_TRUNK
@@ -1847,9 +1985,10 @@ static void draw_chips_t3(const radio_view_t *v)
 static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
+	const font_t *f = L->chips_f;
 	char buf[40];
 	sbuf_t b;
+	chips_w = 0;
 	// Timeslot and color code, each with the dot when it is a temporary change
 	int x = 0;
 	for (int k = 0; k < 2; k++) {
@@ -1888,7 +2027,8 @@ static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
 	if ((v->dmr.hear_all || s->hear_all) && x + gfx_text_width(f, dmon) <= gfx_width())
 		x = gfx_text(f, x, L->chips_y, dmon, ui_col.warn) + f->w;	// digital monitor (FM's is "Mon")
 	if ((s->privacy || v->dmr.privacy) && x + gfx_text_width(f, priv) <= gfx_width())
-		gfx_text(f, x, L->chips_y, priv, ui_col.priv);
+		x = gfx_text(f, x, L->chips_y, priv, ui_col.priv) + f->w;
+	chips_w = x;
 }
 
 #if CONFIG_DMR_TRUNK
@@ -2465,6 +2605,137 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+// --- Home over pages (board_t.home_pages) ---
+// A 128x64 panel's one Home is dense: a channel, a talk target, chips and the last call in 55 px. A board that asks for
+// pages puts what the eye goes to first on page 1 (the channel, the last call, the hint row), one even band each and in
+// the large font, and the rest of the one Home on the pages after it. The arrows step between them
+static uint8_t home_page = 1;
+
+void ui_home_page_step(int dir)
+{
+	if (board.home_pages < 2)
+		return;
+	int p = (int)home_page + (dir > 0 ? 1 : -1);
+	if (p < 1)
+		p = 1;
+	if (p > (int)board.home_pages)
+		p = (int)board.home_pages;
+	home_page = (uint8_t)p;
+}
+
+// The channel: its number (medium, dim) and its name (large), or the VFO's frequency. One line at y
+static void home_channel_line(const radio_view_t *v, const ui_state_t *s, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	int w = gfx_width();
+	char buf[40], fit[40];
+	sbuf_t b;
+	if (v->vfo || s->entry) {
+		sb_init(&b, buf, sizeof buf);
+		if (s->entry)
+			home_entry_text(s, buf, sizeof buf);
+		else
+			sb_freq(&b, v->ch.rx_hz);
+		gfx_text(L->large, 0, y, buf, s->entry ? ui_col.warn : ui_col.fg);
+		return;
+	}
+	int base = y + L->large->ascent;
+	sb_init(&b, buf, sizeof buf);
+	sb_u32(&b, v->channel_number, 1);
+	int x = gfx_text(L->medium, 0, base - L->medium->ascent, buf,
+		gfx_bpp() == 1 ? ui_col.dim : ui_col.chnum) + L->medium->w / 2;
+	int avail = w - x;
+	if (v->temporary)
+		avail -= L->medium->w;
+	gfx_text_fit(L->large, v->ch.name, avail, fit, sizeof fit);
+	x = gfx_text(L->large, x, y, fit, ui_col.fg);
+	if (v->temporary)
+		gfx_text(L->medium, x, base - L->medium->ascent, GLYPH_DOT, ui_col.warn);
+}
+
+// The last call heard in a digital mode: who it was in the large font, the talkgroup and how long ago in the small one at
+// the right. No call yet: the empty text, alone
+static void home_call_line(const radio_view_t *v, const ui_state_t *s, int y)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->large;
+	int w = gfx_width();
+	char who[32], info[48], nfit[48], ifit[48];
+	sbuf_t b;
+#if CONFIG_DMR
+	if (v->ch.mode == RADIO_MODE_DMR && v->dmr.last_ms != 0) {
+		sb_init(&b, who, sizeof who);
+		sb_caller(&b, &v->dmr.last);
+		sb_init(&b, info, sizeof info);
+		if (v->dmr.last.group) {
+			sb_str(&b, "TG ");
+			sb_u32(&b, v->dmr.last.dst, 1);
+		} else {
+			sb_str(&b, v->dmr.last.to_us ? TR(CALL_VALUE_TO_YOU, "To you") : TR(VALUE_PRIVATE, "Private"));
+		}
+		sb_chr(&b, ' ');
+		sb_age(&b, s->now_ms - v->dmr.last_ms);
+		gfx_text_fit(L->small, info, w / 2, ifit, sizeof ifit);
+		int iw = gfx_text_width(L->small, ifit);
+		gfx_text_fit(f, who, w - iw - L->small->w, nfit, sizeof nfit);
+		gfx_text(f, 0, y, nfit, ui_col.fg);
+		gfx_text(L->small, w - iw, y + (f->h - L->small->h) / 2, ifit, ui_col.dim);
+		return;
+	}
+#endif
+	// No call yet: the empty text, centered, in the largest font it fits whole (a middle cut would read as a name)
+	const char *empty = TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet");
+	const font_t *ef = f;
+	if (gfx_text_width(ef, empty) > w)
+		ef = L->medium;
+	if (gfx_text_width(ef, empty) > w)
+		ef = L->small;
+	gfx_text(ef, (w - gfx_text_width(ef, empty)) / 2, y + (f->h - ef->h) / 2, empty, ui_col.dim);
+}
+
+// The pages: 1 is the channel, the last call and the hint row (drawn after this, in the third band); the pages after it
+// carry what the one Home shows besides them: the talk target and the chips (timeslot, color code, power, ...)
+static void draw_home_pages(const radio_view_t *v, const ui_state_t *s)
+{
+	const ui_layout_t *L = &ui_layout;
+	ui_layout_t *M = &ui_layout;
+	int top = L->strip_h, h = gfx_height();
+	int band = (h - top) / 3;
+	if (band < L->large->h)
+		band = L->large->h;
+	bar_bot_f = L->large;			// the hint row: the third band, in the large font, on every page
+	bar_bot_y = top + 2 * band;
+	if (home_page <= 1) {
+		bool bc = bar_cjk_begin(L->large);	// both lines are as tall as the full CJK glyph
+		home_channel_line(v, s, top + (band - L->large->h) / 2);
+		home_call_line(v, s, top + band + (band - L->large->h) / 2);
+		bar_cjk_end(bc);
+		return;
+	}
+	// The rest of the one Home: what PTT talks to (the talkgroup and its ID, or the frequency) on the band under the
+	// strip, then the chips (timeslot, color code, power and the rest) on the one below it, in the large font: the two
+	// bands fill the space the hint row leaves
+	int ty = M->talk_y, cy = M->chips_y;
+	const font_t *cf = M->chips_f;
+	M->talk_y = top + (band - L->large->h) / 2;	// the talk line fills its band, as the chips fill the one below
+	M->chips_y = top + band + (band - L->large->h) / 2;
+	M->chips_f = L->large;
+	bool bc = bar_cjk_begin(L->large);	// a target's name and the chips' Chinese draw at the full size
+	draw_talk(v, s->label_first, L->large);
+	draw_chips(v, s);
+	if (chips_w > gfx_width() + L->large->w) {
+		// Too many chips for the large face (an FM channel's tone, width and power): the small one, in the band's middle
+		gfx_fill(0, M->chips_y, gfx_width(), L->large->h, ui_col.bg);
+		M->chips_f = L->small;
+		M->chips_y = top + band + (band - L->small->h) / 2;
+		draw_chips(v, s);
+	}
+	bar_cjk_end(bc);
+	M->chips_f = cf;
+	M->talk_y = ty;
+	M->chips_y = cy;
+}
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2485,11 +2756,13 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 #endif
 	gfx_clear(ui_col.bg);
 	ui_draw_top(v, s, NULL, NULL);
-	if (s->large_text) {
+	if (board.home_pages >= 2) {
+		draw_home_pages(v, s);
+	} else if (s->large_text) {
 		draw_home_large(v, s);
 	} else {
 		draw_place(v, s);
-		draw_talk(v, s->label_first);
+		draw_talk(v, s->label_first, ui_layout.medium);
 		draw_chips(v, s);
 		if (ui_layout.sep_y >= 0)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
@@ -2497,6 +2770,7 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));
+	bar_top_f = bar_bot_f = NULL;
 }
 
 #if CONFIG_DUAL_WATCH
@@ -3103,15 +3377,16 @@ void ui_draw_banner(const ui_state_t *s)
 	int nx = bn->text[0] ? wrap_lines(f, bn->text, w - 4, 2, text, bn->kind == UI_BANNER_MESSAGE) : 0;
 	int pad = gfx_height() >= UI_TALL_PX ? 2 : 1;
 	int h = (nt + nx + 1) * f->h + 2 * pad;
-	int y = L->hint_y - h;
+	int hy = bar_hint_y();		// a menu's hint row is taller: the box sits above it
+	int y = hy - h;
 	int top = overlay_top(y);	// the box grows up to a gap between lines; its text stays at the bottom
 	color_t edge = bn->warn ? ui_col.warn : ui_col.focus;
 	if (gfx_bpp() == 1) {
 		// inverse video box (wireframe 128x64)
-		gfx_fill(0, top, w, L->hint_y - top, ui_col.fg);
+		gfx_fill(0, top, w, hy - top, ui_col.fg);
 	} else {
-		gfx_fill(0, top, w, L->hint_y - top, ui_col.hint_bg);
-		gfx_rect(0, top, w, L->hint_y - top, edge);
+		gfx_fill(0, top, w, hy - top, ui_col.hint_bg);
+		gfx_rect(0, top, w, hy - top, edge);
 	}
 	color_t fg = gfx_bpp() == 1 ? ui_col.bg : ui_col.fg;
 	int ty = y + pad;
@@ -3137,10 +3412,55 @@ void ui_draw_banner(const ui_state_t *s)
 
 // --- List screens (Hub, Contacts, Find, Settings, ...): title, optional header and body, rows, hint ---
 
+// The row font of a list: a menu's bigger one where the layout has one, else the small font every list uses
+static const font_t *list_row_font(const ui_list_t *l)
+{
+	return l->menu && ui_layout.menu != NULL ? ui_layout.menu : ui_layout.small;
+}
+
+static int list_row_h(const ui_list_t *l)
+{
+	return l->menu && ui_layout.menu != NULL ? ui_layout.menu_h : ui_layout.row_h;
+}
+
+// A menu row as tall as the full CJK glyph draws it whole, where the display would otherwise use its half-size face
+static bool row_full_cjk(const font_t *f)
+{
+#if CONFIG_LANG_ZH
+	return f == ui_layout.menu && f->h >= CJK_FONT_H;
+#else
+	(void)f;
+	return false;
+#endif
+}
+
+// Rows a list shows a page: a menu's own count where the layout has a menu face (hal_display_t menu_rows), else as many
+// as the small font fits
+static int list_rows(const ui_list_t *l, int y, int y_end)
+{
+	int n = (y_end - y) / list_row_h(l);
+	if (l->menu && ui_layout.menu != NULL && n > ui_layout.menu_rows)
+		n = ui_layout.menu_rows;
+	return n < 1 ? 1 : n;
+}
+
+// The strip and the hint row a list draws with: a menu's own taller ones where the layout has them
+static int list_strip_h(const ui_list_t *l)
+{
+	return l->menu && ui_layout.menu_bar != NULL ? ui_layout.menu_strip_h : ui_layout.strip_h;
+}
+
+static int list_hint_y(const ui_list_t *l)
+{
+	return l->menu && ui_layout.menu_bar != NULL ? ui_layout.menu_hint_y : ui_layout.hint_y;
+}
+
 static int list_top(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l, bool draw)
 {
-	int y = draw ? ui_draw_top(v, s, l->prefix, l->name) : ui_layout.strip_h +
+	int y = draw ? ui_draw_top(v, s, l->prefix, l->name) : list_strip_h(l) +
 		((l->prefix || l->name) && gfx_height() >= UI_TALL_PX ? ui_layout.small->h + 2 : 0);
+	if (l->menu && ui_layout.menu != NULL)
+		y--;		// the strip's separating pixel: the menu rows' pitch was chosen on the room this gains
 	if (l->header != NULL) {
 		if (draw) {
 			char fit[48];
@@ -3152,9 +3472,9 @@ static int list_top(const radio_view_t *v, const ui_state_t *s, const ui_list_t 
 	return y;
 }
 
-static int list_bottom(const ui_state_t *s)
+static int list_bottom(const ui_state_t *s, const ui_list_t *l)
 {
-	return s == NULL || s->hints || s->toast ? ui_layout.hint_y : gfx_height();
+	return s == NULL || s->hints || s->toast ? list_hint_y(l) : gfx_height();
 }
 
 // One line of word-wrapped text: copies into line what fits in max_w pixels (breaking at the last space, or inside a
@@ -3262,7 +3582,7 @@ int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *ti
 	// No status strip while idle: the page gets the whole height. A call or a transmission brings it back (P2: the
 	// TX / RX pill is never hidden)
 	int y = v->state != RS_IDLE ? ui_draw_top(v, s, NULL, title) : 0;
-	int y_end = list_bottom(s);
+	int y_end = s->hints || s->toast ? L->hint_y : gfx_height();
 	int rows = (y_end - y) / f->h;
 	if (rows < 1)
 		rows = 1;
@@ -3391,7 +3711,7 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l)
 {
 	const font_t *f = ui_layout.small;
 	int y = list_top(NULL, NULL, l, false);
-	int y_end = list_body_end(l, y, list_bottom(s));
+	int y_end = list_body_end(l, y, list_bottom(s, l));
 	char line[64];
 	// as wrap_text: a line that doesn't fit is where ui_draw_list shortens the text
 	for (const char *t = l->body; t != NULL && *t; y += f->h) {
@@ -3404,21 +3724,29 @@ bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l)
 
 int ui_list_rows(const ui_list_t *l)
 {
+	int hy = list_hint_y(l);
 	int y = list_top(NULL, NULL, l, false);
 	if (l->body != NULL)
-		y = wrap_text(ui_layout.small, l->body, y, y + (ui_layout.hint_y - y) / 2 + ui_layout.small->h, false, 0) + 2;
-	int n = (ui_layout.hint_y - y) / ui_layout.row_h;
-	return n < 1 ? 1 : n;
+		y = wrap_text(ui_layout.small, l->body, y, y + (hy - y) / 2 + ui_layout.small->h, false, 0) + 2;
+	return list_rows(l, y, hy);
 }
 
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small;
+	const font_t *f = L->small;		// the body and the empty text
+	const font_t *rf = list_row_font(l);	// the rows: a menu's bigger face where the layout has one
+	int row_h = list_row_h(l);
 	int w = gfx_width();
+	// A menu with its own taller strip and hint row: every bar this screen draws uses them (ui_draw_top, the hint and a
+	// banner all read it), and the next screen's draw sets it for itself again
+	bool menu_bars = l->menu && L->menu_bar != NULL;
+	bar_top_f = bar_bot_f = menu_bars ? L->menu_bar : NULL;
+	bar_top_h = L->menu_strip_h;
+	bar_bot_y = L->menu_hint_y;
 	gfx_clear(ui_col.bg);
 	int y = list_top(v, s, l, true);
-	int y_end = list_bottom(s);
+	int y_end = list_bottom(s, l);
 	if (l->body != NULL) {
 		y = wrap_text(f, l->body, y, list_body_end(l, y, y_end), true, ui_col.fg);
 		if (l->count) {
@@ -3426,9 +3754,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 			y += 2;
 		}
 	}
-	int rows = (y_end - y) / L->row_h;
-	if (rows < 1)
-		rows = 1;
+	int rows = list_rows(l, y, y_end);
 	uint16_t top = l->top != NULL ? *l->top : 0;
 	if (l->focus < top)
 		top = l->focus;
@@ -3440,7 +3766,22 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		*l->top = top;
 	if (l->count == 0 && l->empty != NULL)
 		wrap_text(f, l->empty, y + 1, y_end, true, ui_col.dim);
-	int pad = (L->row_h - f->h) / 2;
+	int pad = (row_h - rf->h) / 2;
+	// A row as tall as the full CJK glyph draws it whole, even where the display selects the half-size face, and from
+	// the one-pixel-stroke face where the image has it (the same row a menu draws into)
+	bool full_cjk = row_full_cjk(rf);
+	if (full_cjk) {
+		gfx_cjk_scale_set(HAL_CJK_GLYPH_SCALE_FULL);
+#if CONFIG_CJK_THIN
+		gfx_cjk_face_thin(true);
+#endif
+	}
+#if CONFIG_CJK_THIN
+	// The full cell's Chinese in one-pixel strokes: the face behind CONFIG_CJK_THIN reads better where the line is the
+	// whole 16 px cell and the bold face's two-pixel strokes fill in
+	if (full_cjk)
+		gfx_cjk_face_thin(true);
+#endif
 	for (int r = 0; r < rows && top + r < l->count; r++) {
 		uint16_t i = (uint16_t)(top + r);
 		ui_item_t it;
@@ -3448,7 +3789,7 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		it.num = 0;
 		it.flags = 0;
 		l->item(i, &it);
-		int ry = y + r * L->row_h;
+		int ry = y + r * row_h;
 		bool focus = i == l->focus && !(it.flags & UI_ITEM_INFO);
 		color_t fg = (it.flags & UI_ITEM_DIM) ? ui_col.line : (it.flags & UI_ITEM_WARN) ? ui_col.warn : ui_col.fg;
 		if (gfx_bpp() == 1)
@@ -3460,16 +3801,16 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 			vfg = ui_col.warn;
 		if (focus) {
 			color_t bg = (it.flags & UI_ITEM_EDIT) ? ui_col.warn : ui_col.focus;
-			gfx_fill(0, ry, w, L->row_h, bg);
+			gfx_fill(0, ry, w, row_h, bg);
 			fg = gfx_bpp() == 1 ? ui_col.bg : (it.flags & UI_ITEM_EDIT) ? ui_col.pill_dark_fg : ui_col.focus_fg;
 			vfg = fg;
 		}
 		int x = 1;
 		if (gfx_bpp() == 1 && !focus)
-			x = gfx_text(f, 0, ry + pad, " ", fg);
+			x = gfx_text(rf, 0, ry + pad, " ", fg);
 		if (it.num) {
 			char n[3] = { it.num, ' ', 0 };
-			x = gfx_text(f, x, ry + pad, n, focus ? fg : (gfx_bpp() == 1 ? fg : ui_col.dim));
+			x = gfx_text(rf, x, ry + pad, n, focus ? fg : (gfx_bpp() == 1 ? fg : ui_col.dim));
 		}
 		char val[48];
 		if (it.flags & UI_ITEM_EDIT) {
@@ -3481,15 +3822,22 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		} else {
 			str_copy(val, sizeof val, it.value);
 		}
-		row_text(f, x, ry + pad, w, it.label, val, fg, vfg, (it.flags & UI_ITEM_PREVIEW) != 0);
+		row_text(rf, x, ry + pad, w, it.label, val, fg, vfg, (it.flags & UI_ITEM_PREVIEW) != 0);
 	}
+#if CONFIG_CJK_THIN
+	if (full_cjk)
+		gfx_cjk_face_thin(false);
+#endif
+	if (full_cjk)
+		gfx_cjk_scale_set(-1);
 	// Scroll marks: more above / below
 	if (top > 0)
 		gfx_fill(w - 3, y, 3, 2, ui_col.dim);
 	if (top + rows < l->count)
-		gfx_fill(w - 3, y + rows * L->row_h - 2, 3, 2, ui_col.dim);
+		gfx_fill(w - 3, y + rows * row_h - 2, 3, 2, ui_col.dim);
 	ui_draw_banner(s);
 	ui_draw_bottom(s, l->hint);
+	bar_top_f = bar_bot_f = NULL;
 }
 
 // Received emergency: the whole screen, a word label and the caller (P5: never color alone)
@@ -3865,7 +4213,7 @@ static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, con
 	ui_list_t l = { TR(QUICK_TITLE, "Quick"), v->vfo ? "VFO" : v->ch.name, NULL, NULL, UI_QUICK_TILES,
 		quick_list_focus, &top,
 			quick_list_item, NULL, split_hint != NULL ? split_hint :
-				TR(QUICK_HINT, "1-9 change  Hold OK save") };
+				TR(QUICK_HINT, "1-9 change  Hold OK save"), false };
 	ui_draw_list(v, s, &l);
 }
 

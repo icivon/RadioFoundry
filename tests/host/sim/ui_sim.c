@@ -33,6 +33,7 @@
 //                       (both not played); p25rxend ends it
 //   nxdnrx:<src>,<dst>[,e|p]    an NXDN call: e scrambled and muted, p scrambled and played
 //   chkind:<n>,p25|nxdn[,<name>]  a stored P25 or NXDN channel, with an optional name (_ = space)
+//   chname:<n>,<name>   stored channel n's name, any channel kind, for a render of a name in another script (_ = space)
 //   p25t:<state>[,<tg>[,<reg>[,<tx>[,<why>]]]]  the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds),
 //                       its follower in state 1 finding the system, 2 on the control channel, 3 following talk group
 //                       tg; reg the registration state (p25_reg_t, 8 blocked); tx 1 turns the transmit side on; why
@@ -311,13 +312,13 @@ void gfx_draw_trace(gfx_trace_kind_t kind, int x, int y, int w, int h, const int
 }
 
 const sim_geom_t sim_geoms[] = {
-	{ "160x120i5", 160, 120, 4, 5, 0, false, false, false },	// DM-1701: the lens hides 5 px left and right (boards/dm1701/config.mk)
-	{ "160x128", 160, 128, 4, 0, 0, false, false, false },	// MD-380 / MD-UV380 / MD-9600 class
-	{ "128x64", 128, 64, 1, 0, 0, false, false, false },	// GD-77 class, mono
+	{ "160x120i5", 160, 120, 4, 5, 0, false, false, false, false, 0, false, 0 },	// DM-1701: the lens hides 5 px left and right (boards/dm1701/config.mk)
+	{ "160x128", 160, 128, 4, 0, 0, false, false, false, false, 0, false, 0 },	// MD-380 / MD-UV380 / MD-9600 class
+	{ "128x64", 128, 64, 1, 0, 0, false, false, false, false, 0, false, 0 },	// GD-77 class, mono
 	// DM-32UV: 16 colors, the bezel hides 10 px left and right, 5 top and bottom; FONT_BIG; a frame buffer of the
 	// safe area only (boards/dm32/board.mk GFX_FB_SAFE_AREA)
-	{ "240x320i10x5", 240, 320, 4, 10, 5, true, true, true },
-	{ "240x320", 240, 320, 16, 0, 0, true, false, false },	// 240x320 class at full resolution, standard text size
+	{ "240x320i10x5", 240, 320, 4, 10, 5, true, true, true, false, 0, false, 0 },
+	{ "240x320", 240, 320, 16, 0, 0, true, false, false, false, 0, false, 0 },	// 240x320 class at full resolution, standard text size
 };
 const int sim_geom_count = sizeof sim_geoms / sizeof sim_geoms[0];
 
@@ -2650,6 +2651,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	disp.inset_top = disp.inset_bottom = g->inset_tb;
 	disp.fb_safe_area = g->safe;
 	disp.fill_insets = d_fill_insets;
+	disp.cjk_glyph_scale = g->cjk_half ? HAL_CJK_GLYPH_SCALE_HALF : HAL_CJK_GLYPH_SCALE_FULL;
+	disp.menu_rows = g->menu_rows;
 	font_aa_on = g->aa;
 	font_big_on = g->big;
 	worst = false;
@@ -2662,6 +2665,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.side_key_names = maps[map].names;
 	board.side_key_count = maps[map].side_n;
 	board.caps = maps[map].caps;
+	board.hide_absent_tools = g->lean_tools;
+	board.home_pages = g->home_pages;
 	board.gps = NULL;
 	sim_gps = SIM_GPS_NONE;
 	board.bands = bands;
@@ -3463,6 +3468,28 @@ static bool run_token(char *t, char *err, size_t len)
 		}
 		radio_req_vfo_set((uint32_t)hz);
 		advance(100);
+		return true;
+	}
+	if (strcmp(t, "chname") == 0) {		// stored channel n's name (a Chinese one, for a render of it), _ = space
+		unsigned n = 0;
+		channel_t c;
+		int end = 0;
+		if (arg == NULL || sscanf(arg, "%u,%n", &n, &end) != 1 || end == 0 ||
+		    !codeplug_channel((uint16_t)n, &c)) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		snprintf(c.name, sizeof c.name, "%s", arg + end);
+		for (char *ch = c.name; *ch; ch++)
+			if (*ch == '_')
+				*ch = ' ';
+		if (sim_write((uint16_t)n, &c) < 0) {
+			snprintf(err, len, "no room for %s", t);
+			return false;
+		}
+		sim_rec.codeplug_writes--;	// the codeplug as found, not a write of the UI's
+		load_channel();		// the channel on view reads it back, so the screen shows the new name
+		advance(50);
 		return true;
 	}
 	if (strcmp(t, "chhz") == 0) {		// stored channel n is an FM channel on hz

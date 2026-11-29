@@ -144,7 +144,8 @@ static void hub_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_MENU,
+	.hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
 
@@ -399,7 +400,7 @@ static const char *act_title(void)
 }
 
 static const ui_scr_def_t actions_screen = {
-	.name = "actions", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(ACT_HINT, "1-9 pick  PTT talk  Back"),
+	.name = "actions", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_MENU, .hint = TRN(ACT_HINT, "1-9 pick  PTT talk  Back"),
 	.count = act_count, .item = act_item, .select = act_select, .target = act_target, .title = act_title,
 };
 
@@ -4891,7 +4892,7 @@ static void info_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t info_screen = {
-	.name = "info", .flags = SF_LIST | SF_FIELD, .hint = TRN(HINT_BACK, "Back"), .count = info_count,
+	.name = "info", .flags = SF_LIST | SF_FIELD | SF_MENU, .hint = TRN(HINT_BACK, "Back"), .count = info_count,
 	.item = info_item,
 	.select = info_select, .title = info_title, .body = info_body,
 };
@@ -5102,7 +5103,7 @@ static void dmr_id_enter(void)
 }
 
 static const ui_scr_def_t dmr_id_screen = {
-	.name = "dmr-id", .flags = SF_LIST | SF_FIELD, .prefix = TRN(SET_TITLE_MY_RADIO, "My Radio"),
+	.name = "dmr-id", .flags = SF_LIST | SF_FIELD | SF_MENU, .prefix = TRN(SET_TITLE_MY_RADIO, "My Radio"),
 #if CONFIG_DMR
 	.hint = TRN(HINT_TYPE_OK_EDIT_SAVE_BACK, "0-9 type  OK edit/save  Back"),
 #else
@@ -5271,7 +5272,7 @@ static void ds_enter(void)
 }
 
 static const ui_scr_def_t ds_screen = {
-	.name = "data-services", .flags = SF_LIST, .prefix = TRN(DATA_TITLE, "Data Services"),
+	.name = "data-services", .flags = SF_LIST | SF_MENU, .prefix = TRN(DATA_TITLE, "Data Services"),
 	.hint = TRN(HINT_TYPE_OK_EDIT_SAVE_BACK, "0-9 type  OK edit/save  Back"),
 	.count = ds_count, .item = ds_item, .select = ds_select, .key = ds_key, .enter = ds_enter, .body = ds_body,
 };
@@ -6116,7 +6117,7 @@ static void roam_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t roam_screen = {
-	.name = "roaming", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(TITLE_ROAMING, "Roaming"),
+	.name = "roaming", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_MENU, .prefix = TRN(TITLE_ROAMING, "Roaming"),
 	.hint = TRN(HINT_1_7_PICK_BACK, "1-7 pick  Back"),
 	.count = roam_count, .item = roam_item, .select = roam_select, .body = roam_body,
 };
@@ -6411,10 +6412,22 @@ enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, 
 static bool tool_shown(uint16_t i)
 {
 #if CONFIG_ZONE_SHARE
-	if (i == T_ZONE_OFFER)
-		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
+if (i == T_ZONE_OFFER)
+	return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
-	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
+// A radio whose image leaves these out on purpose lists no row for them (board_t.hide_absent_tools); elsewhere they
+// stay, dimmed, with "Not in this build" on OK
+if (board.hide_absent_tools) {
+	if (i == T_POSITION && !CONFIG_GPS)
+		return false;
+	if (i == T_HOTSPOT && !CONFIG_HOTSPOT)
+		return false;
+	if (i == T_APRS && !CONFIG_APRS)
+		return false;
+	if (i == T_SFR && !CONFIG_SFR)
+		return false;
+}
+return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6556,7 +6569,8 @@ static void tools_select(uint16_t row, bool hold)
 }
 
 static const ui_scr_def_t tools_screen = {
-	.name = "tools", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN, .prefix = TRN(TITLE_TOOLS, "Tools"),
+	.name = "tools", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN | SF_MENU,
+	.prefix = TRN(TITLE_TOOLS, "Tools"),
 	.hint_fn = tools_hint,
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };
@@ -7104,6 +7118,8 @@ static bool set_hidden(const set_item_t *s)
 		return !(feats() & UI_FEAT_VOLUME_KNOB);	// only where the MCU reads the knob
 	if (s->type != ST_ACTION && s->id == UI_SET_BCAST_STEP)
 		return !(feats() & UI_FEAT_BCAST);
+	if (s->type != ST_ACTION && s->id == UI_SET_UPDOWN_HOME)
+		return board.home_pages >= 2;	// the arrows turn Home's pages on this radio (docs/spec/ui.md 1)
 #if CONFIG_RX_EXT
 	if (s->type != ST_ACTION && s->id == UI_SET_RX_EXT)
 		return board.rx_ext_count == 0;	// a board with no measured range past its bands
@@ -7187,7 +7203,7 @@ static void settings_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t settings_screen = {
-	.name = "settings", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(TITLE_SETTINGS, "Settings"),
+	.name = "settings", .flags = SF_LIST | SF_NUMBERED | SF_MENU, .prefix = TRN(TITLE_SETTINGS, "Settings"),
 	.hint = TRN(HINT_0_9_OPEN_BACK, "0-9 open  Back"),
 	.count = settings_count, .item = settings_item, .select = settings_select,
 };
@@ -7780,7 +7796,7 @@ static const char *group_title(void)
 }
 
 static const ui_scr_def_t group_screen = {
-	.name = "group", .flags = SF_LIST, .hint = TRN(HINT_OK_CHANGE_BACK, "OK change  Back"),
+	.name = "group", .flags = SF_LIST | SF_MENU, .hint = TRN(HINT_OK_CHANGE_BACK, "OK change  Back"),
 	.count = group_count, .item = group_item, .select = group_select, .key = group_key, .enter = group_enter,
 	.title = group_title,
 };
@@ -7860,7 +7876,7 @@ static void hwopt_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t hwopt_screen = {
-	.name = "hwopt", .flags = SF_LIST, .prefix = TRX(HW_TITLE, "Hardware"),
+	.name = "hwopt", .flags = SF_LIST | SF_MENU, .prefix = TRX(HW_TITLE, "Hardware"),
 	.hint = TRX(HW_HINT, "OK next  Hold OK store"),
 	.count = hwopt_count, .item = hwopt_item, .select = hwopt_select, .enter = hwopt_enter,
 };
@@ -7922,7 +7938,8 @@ static void settings_item(uint16_t i, ui_item_t *it)
 }
 
 static const ui_scr_def_t settings_screen = {
-	.name = "settings", .flags = SF_LIST, .prefix = TRN(TITLE_SETTINGS, "Settings"), .hint = TRN(HINT_BACK, "Back"),
+	.name = "settings", .flags = SF_LIST | SF_MENU, .prefix = TRN(TITLE_SETTINGS, "Settings"),
+	.hint = TRN(HINT_BACK, "Back"),
 	.count = settings_count, .item = settings_item,
 };
 #define group_screen	settings_screen
@@ -8181,7 +8198,7 @@ static void lang_list_enter(void)
 }
 
 static const ui_scr_def_t lang_screen = {
-	.name = "language", .flags = SF_LIST, .prefix = TRN(SET_LABEL_LANGUAGE, "Language"),
+	.name = "language", .flags = SF_LIST | SF_MENU, .prefix = TRN(SET_LABEL_LANGUAGE, "Language"),
 	.hint = TRN(HINT_OK_PICK_BACK, "OK pick  Back"),
 	.count = lang_list_count, .item = lang_list_item, .select = lang_list_select, .enter = lang_list_enter,
 };

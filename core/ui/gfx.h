@@ -37,6 +37,20 @@ bool gfx_init(const hal_display_t *disp);
 int gfx_width(void);
 int gfx_height(void);
 int gfx_bpp(void);
+int gfx_cjk_glyph_size(void);	// selected glyph's width and height in pixels, or 0 without CJK support
+// A hal_cjk_glyph_scale_t for the lines this screen draws from now on, -1 = the display's again (gfx_cjk_glyph_size
+// follows it). For a screen that draws a taller line than the half-size face of its display, which would lose strokes
+void gfx_cjk_scale_set(int scale);
+// Rows a menu shows a page (hal_display_t menu_rows), 0: the UI's own density
+int gfx_menu_rows(void);
+// The screen's layout is built for the full glyph (every line is that tall): gfx_cjk_glyph_size never drops below it,
+// whatever the display selects. The next ui_layout_init clears it
+void gfx_cjk_floor_set(bool full);
+#if CONFIG_CJK_THIN
+// Draw Chinese from the one-pixel-stroke face (CONFIG_CJK_THIN) while set, for a line as tall as the full cell: a menu
+// row. Off again, the regular face; a character the thin face lacks always draws from the regular one
+void gfx_cjk_face_thin(bool thin);
+#endif
 const void *gfx_framebuffer(void);
 
 // Drawing is clipped to this rectangle (and always to the screen)

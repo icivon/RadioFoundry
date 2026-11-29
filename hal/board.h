@@ -107,6 +107,12 @@ typedef struct {
 	// ("P1", "P2"; docs/spec/ui.md 1); NULL: "*" and "#"
 	const char *quick_label;
 	const char *context_label;
+	// Optional: the Tools list leaves out a tool this image doesn't build (Position, Hotspot, APRS, Single-freq
+	// repeater) instead of listing it dimmed with "Not in this build". For an image built lean on purpose
+	bool hide_absent_tools;
+	// Optional: Home shows this many pages, the arrows stepping between them (0 or 1: the one Home). A page 1 with the
+	// channel, the last call and the hint row alone, the rest on the pages after it, for a small panel
+	uint8_t home_pages;
 	const hal_radio_t *radio;
 	const hal_power_t *power;
 	const hal_flash_t *flash;

@@ -800,7 +800,12 @@ instead of a battery level and never warns about a low battery. The voltage's sc
 
 ### MD-9600 display
 
-A 128 x 64 monochrome screen.
+A 128 x 64 monochrome screen. Menus show two rows a page in a larger font, and Home has two pages: **Up** and **Down**
+turn them, while the channel knob still steps the channel. The English and Chinese images share that layout.
+
+The Chinese image (`make BOARD=md9600 CONFIG_LANG_ZH=y`) is the lean one: no GPS, APRS, hotspot, USRP link, satellite
+tracking or SNMP. Every line on it is 16 pixels tall, so the strip, the lists (two rows a page) and the hint row all
+draw the full 16 x 16 characters, and a channel name may use any of the 3755 common characters of GB2312.
 
 ### What the MD-9600 lacks today
 

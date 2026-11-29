@@ -18,6 +18,11 @@ typedef struct {
 	uint8_t id_reg[3];	// ID1-ID3 (0xDA, 0xDB, 0xDC), each after its dummy byte
 } hal_display_panel_t;
 
+typedef enum {
+	HAL_CJK_GLYPH_SCALE_FULL,
+	HAL_CJK_GLYPH_SCALE_HALF,
+} hal_cjk_glyph_scale_t;
+
 typedef struct {
 	uint16_t width;		// visible pixels
 	uint16_t height;
@@ -52,6 +57,11 @@ typedef struct {
 	uint8_t backlight_rates;
 	uint8_t backlight_rate_std;
 	uint32_t (*set_backlight_rate)(uint8_t i);
+	// CJK glyphs: full 16x16 by default, or half-size 8x8, reduced from the generated face
+	hal_cjk_glyph_scale_t cjk_glyph_scale;
+	// Optional: a menu (Hub, Settings, Tools, a settings group) shows this many rows a page, in the largest font that
+	// holds them; 0 keeps the UI's own density (the small font, as many rows as fit)
+	uint8_t menu_rows;
 	// Optional, for the debug link and the support info. Fills only what the board knows: the caller clears the
 	// struct first (factory -1)
 	void (*panel)(hal_display_panel_t *p);

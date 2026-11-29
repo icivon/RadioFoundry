@@ -134,4 +134,9 @@ const hal_display_t md9600_display = {
 	.init = init,
 	.flush = flush,
 	.set_backlight = set_backlight,
+	.cjk_glyph_scale = HAL_CJK_GLYPH_SCALE_HALF,
+	// Menus keep two rows a page, in the 8x16 font: the 128x64 panel's biggest that holds them, and tall enough for the
+	// full CJK glyph, which a half-size face would thin out until Chinese strokes are gone. The room the two rows leave
+	// goes to the menu's strip and hint row, also in the 8x16 font, so its title reads at a glance
+	.menu_rows = 2,
 };

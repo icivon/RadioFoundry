@@ -17,7 +17,14 @@
 #define CJK_FONT_BYTES		(CJK_FONT_H * CJK_FONT_ROW_BYTES)
 
 // The glyph of a code point: CJK_FONT_H rows of CJK_FONT_ROW_BYTES bytes, MSB the left of the 16, or NULL when the
-// font has none (the text layer draws a box). Built only with CONFIG_CJK_GLYPHS; without it the call returns NULL
+// font has none (the text layer draws a box). Built only with CONFIG_CJK_GLYPHS; without it the call returns NULL.
+// CONFIG_CJK_GB2312 swaps the table for one with the common ideographs of GB2312 level 1 too, so channel names may use
+// any of them (cjk_font_gb_data.c); it stands in for cjk_font_data.c, which the linker then drops
 const uint8_t *cjk_font_glyph(uint32_t cp);
+#if CONFIG_CJK_THIN
+// The same character in the one-pixel-stroke face (CONFIG_CJK_THIN, cjk_font_thin_data.c), for a line that is the full
+// 16 px cell: NULL when the face lacks it, and the caller uses the regular glyph
+const uint8_t *cjk_font_thin_glyph(uint32_t cp);
+#endif
 
 #endif

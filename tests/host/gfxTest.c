@@ -674,6 +674,58 @@ static void test_cjk_text(void)
 	char cut[4];
 	str_copy(cut, sizeof cut, "\xE4\xBF\xA1\xE9\x81\x93");
 	CHECK(strcmp(cut, "\xE4\xBF\xA1") == 0);
+
+	// A compact panel's half-size CJK face advances and draws an 8x8 glyph.
+	hal_display_t d = disp;
+	d.width = 128; d.height = 64; d.bpp = 1;
+	d.cjk_glyph_scale = HAL_CJK_GLYPH_SCALE_HALF;
+	CHECK(gfx_init(&d));
+	CHECK(gfx_cjk_glyph_size() == CJK_FONT_H / 2);
+	CHECK(gfx_text_width(&font_5x8, "\xE4\xBF\xA1") == CJK_FONT_W / 2);
+	const uint8_t *glyph = cjk_font_glyph(0x4FE1u);
+	CHECK(glyph != NULL);
+	if (glyph == NULL)
+		return;
+	int expected_ink = 0, majority_ink = 0;
+	for (int y = 0; y < CJK_FONT_H / 2; y++) {
+		for (int x = 0; x < CJK_FONT_W / 2; x++) {
+			unsigned coverage = 0;
+			for (int dy = 0; dy < 2; dy++) {
+				const uint8_t *row = glyph + (size_t)(y * 2 + dy) * CJK_FONT_ROW_BYTES;
+				for (int dx = 0; dx < 2; dx++) {
+					int sx = x * 2 + dx;
+					coverage += (row[sx >> 3] & (0x80u >> (sx & 7))) != 0;
+				}
+			}
+			const uint8_t *sample_row = glyph + (size_t)(y * 2 + 1) * CJK_FONT_ROW_BYTES;
+			int sample_x = x * 2 + 1;
+			expected_ink += (sample_row[sample_x >> 3] & (0x80u >> (sample_x & 7))) != 0;
+			majority_ink += coverage >= 2;
+		}
+	}
+	CHECK(expected_ink > 0 && expected_ink < majority_ink);
+	gfx_clear(0);
+	CHECK(gfx_text(&font_5x8, 0, 0, "\xE4\xBF\xA1", 1) == CJK_FONT_W / 2);
+	int rendered_ink = 0;
+	for (int y = 0; y < 16; y++)
+		for (int x = 0; x < 16; x++)
+			if (x >= CJK_FONT_W / 2 || y >= CJK_FONT_H / 2)
+				CHECK(gfx_get_pixel(x, y) == 0);
+			else
+				rendered_ink += gfx_get_pixel(x, y) != 0;
+	CHECK(rendered_ink == expected_ink);
+	CHECK(gfx_init(&disp));
+}
+
+// A menu row's item, recording the CJK face in force while the row is drawn
+static int menu_probe_cjk;
+static void menu_probe(uint16_t i, ui_item_t *it)
+{
+	(void)i;
+	menu_probe_cjk = gfx_cjk_glyph_size();
+	it->label[0] = it->value[0] = 0;
+	it->num = 0;
+	it->flags = 0;
 }
 
 // The 160 px class in a wide language: a CJK character is 16 px tall, so the class's words move up from the 6x12 font to
@@ -694,12 +746,124 @@ static void test_cjk_layout(void)
 	CHECK(ui_layout.zone_y < 0 && ui_layout.hint_y - ui_layout.activity_y >= CJK_FONT_H);
 	// A list row is one 16 px line and a pixel: 5 rows where the 6x12 font fits 7
 	CHECK((ui_layout.hint_y - ui_layout.strip_h) / ui_layout.row_h == 5);
+	d.width = 128; d.height = 64; d.bpp = 1;
+	d.cjk_glyph_scale = HAL_CJK_GLYPH_SCALE_HALF;
+	CHECK(gfx_init(&d));
+	ui_layout_init();
+	CHECK(ui_layout.small->h == CJK_FONT_H / 2 && ui_layout.row_h == CJK_FONT_H / 2);
+	CHECK(ui_layout.menu == NULL && ui_layout.menu_rows == 0);	// the display asks for no menu density
+	// A board that asks for its menus in the large font (hal_display_t menu_rows), in a wide language: the whole layout
+	// is 16 px, lists and bars included (an 8x8 glyph would sit at the bottom of a 16 px cell), and two rows with the two
+	// bars fill the panel exactly (64 = 16 + 2 * 16 + 16)
+	d.menu_rows = 2;
+	CHECK(gfx_init(&d));
+	ui_layout_init();
+	CHECK(ui_layout.small == &font_8x16 && ui_layout.tiny == &font_8x16);
+	CHECK(ui_layout.strip_h == CJK_FONT_H && ui_layout.hint_y == 64 - CJK_FONT_H && ui_layout.row_h == CJK_FONT_H);
+	CHECK(gfx_cjk_glyph_size() == CJK_FONT_H);	// every line is as tall as the full glyph, so none takes the half face
+	CHECK(ui_layout.menu == NULL && ui_layout.menu_rows == 0);	// no separate menu face: the lists have its rows
+	ui_list_t l;
+	memset(&l, 0, sizeof l);
+	l.count = 1;
+	l.item = menu_probe;
+	CHECK(ui_list_rows(&l) == 2);
+	l.menu = true;
+	CHECK(ui_list_rows(&l) == 2);
+	radio_view_t v;
+	ui_state_t st;
+	base_view(&v);
+	memset(&st, 0, sizeof st);
+	menu_probe_cjk = 0;
+	ui_draw_list(&v, &st, &l);
+	CHECK(menu_probe_cjk == CJK_FONT_H);		// a menu row draws the full face too
+	// English on the same panel keeps the upstream density, and its menus the rows the board asks for
+	CHECK(lang_set(LANG_ENGLISH));
+	ui_layout_init();
+	CHECK(ui_layout.small == &font_5x8 && ui_layout.strip_h == 9 && ui_layout.row_h == 8);
+	CHECK(gfx_cjk_glyph_size() == CJK_FONT_H / 2);	// the floor goes with the layout that asked for it
+	CHECK(ui_layout.menu == &font_8x16 && ui_layout.menu_rows == 2 && ui_layout.menu_bar == &font_8x16);
+	CHECK(ui_list_rows(&l) == 2);
+	l.menu = false;
+	CHECK(ui_list_rows(&l) == 5);		// the upstream density
+	CHECK(lang_set(zh));
+	ui_layout_init();
+	CHECK(ui_layout.small == &font_8x16 && gfx_cjk_glyph_size() == CJK_FONT_H);
+	d.menu_rows = 0;
+	d.width = 160; d.height = 120; d.bpp = 16;
+	d.cjk_glyph_scale = HAL_CJK_GLYPH_SCALE_FULL;
+	CHECK(gfx_init(&d));
 	CHECK(lang_set(LANG_ENGLISH));
 	ui_layout_init();
 	CHECK(ui_layout.small->w == 6 && ui_layout.small->h == 12 && ui_layout.tiny->w == 5 && ui_layout.zone_y >= 0);
 	gfx_init(&disp);
 	ui_layout_init();
 }
+
+#if CONFIG_CJK_GB2312
+// The GB2312 table (CONFIG_CJK_GB2312): a common ideograph the catalogs never use has a glyph too, so a channel name may
+// hold any of GB2312 level 1's 3755 characters; one outside it is still a box
+static void test_cjk_gb2312(void)
+{
+	CHECK(cjk_font_glyph(0x4E01) != NULL);		// 丁, in GB2312 level 1 but not in any string the catalogs use
+	CHECK(cjk_font_glyph(0x9FA0) == NULL);		// 龠, outside GB2312 level 1
+}
+#endif
+
+#if CONFIG_CJK_THIN
+static int glyph_ink(const uint8_t *g)
+{
+	int n = 0;
+	for (int i = 0; i < CJK_FONT_BYTES; i++)
+		n += __builtin_popcount(g[i]);
+	return n;
+}
+
+static void thin_item(uint16_t i, ui_item_t *it)
+{
+	(void)i;
+	str_copy(it->label, sizeof it->label, "\xE8\x81\x94");	// 联
+	it->value[0] = 0;
+	it->num = 0;
+	it->flags = 0;
+}
+
+// The one-pixel-stroke face (CONFIG_CJK_THIN): the same characters with less ink, and a menu row, whose line is the full
+// 16 px cell, draws from it
+static void test_cjk_thin(void)
+{
+	const uint8_t *bold = cjk_font_glyph(0x8054), *thin = cjk_font_thin_glyph(0x8054);
+	CHECK(bold != NULL && thin != NULL && bold != thin);
+	if (bold == NULL || thin == NULL)
+		return;
+	CHECK(glyph_ink(thin) > 0 && glyph_ink(thin) < glyph_ink(bold));
+	hal_display_t d = disp;
+	d.width = 128; d.height = 64; d.bpp = 1;
+	d.cjk_glyph_scale = HAL_CJK_GLYPH_SCALE_HALF;
+	d.menu_rows = 2;
+	CHECK(gfx_init(&d));
+	ui_layout_init();
+	ui_list_t l;
+	memset(&l, 0, sizeof l);
+	l.menu = true;
+	l.count = 1;
+	l.focus = 9;			// no row focused: the row draws as it does on a menu
+	l.item = thin_item;
+	radio_view_t v;
+	ui_state_t st;
+	base_view(&v);
+	memset(&st, 0, sizeof st);
+	ui_draw_list(&v, &st, &l);
+	int ink = 0, top = ui_layout.menu_strip_h - 1;	// the rows start on the strip's separating pixel
+	for (int y = top; y < top + ui_layout.menu_h; y++)
+		for (int x = 8; x < 8 + CJK_FONT_W; x++)	// the row's leading space is the first 8 px
+			ink += gfx_get_pixel(x, y) != 0;
+	CHECK(ink == glyph_ink(thin));
+	d.menu_rows = 0;
+	gfx_init(&disp);
+	ui_layout_init();
+}
+#endif
+
 #endif
 
 #if CONFIG_LANG_ZH
@@ -912,6 +1076,12 @@ int main(void)
 #if CONFIG_LANG_ZH
 	test_cjk_text();
 	test_cjk_layout();
+#if CONFIG_CJK_GB2312
+	test_cjk_gb2312();
+#endif
+#if CONFIG_CJK_THIN
+	test_cjk_thin();
+#endif
 #endif
 
 	// 240x320 color doesn't fit the frame buffer: gfx refuses it instead of overrunning
