@@ -1164,12 +1164,6 @@ bool ui_home_key(const input_event_t *ev)
 		// Settings > Keys > Up/Down on Home: the channel (default), the zone, or the talk target (DMR channels). The
 		// arrow keys only: the channel knob always steps the channel, so the two can do different jobs (#25)
 		bool arrows = ev->action != ACT_ENC_STEP;
-		// A Home over pages: the arrows turn them, the knob still steps the channel (board_t.home_pages)
-		if (arrows && board.home_pages >= 2) {
-			ui_home_page_step(-nav_dir(ev));	// Down turns to the next page, Up back
-			ui_dirty();
-			return true;
-		}
 		if (arrows && !view->vfo && ui_st.updown == 1) {
 			zone_step(nav_dir(ev));
 			return true;
@@ -1270,7 +1264,10 @@ bool ui_home_key(const input_event_t *ev)
 			entry_commit();		// # tunes the typed frequency, like OK
 		else if (ui_st.scanning)
 			ui_push(SCR_SCAN, 0);	// skip / stay / always skip (task-flows.md 11)
-		else
+		else if (board.home_pages >= 2) {
+			ui_home_page_step(1);	// CONTEXT turns Home's pages (board_t.home_pages)
+			ui_dirty();
+		} else
 			open_caller_actions();
 		return true;
 	case ACT_USER_1:

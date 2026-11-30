@@ -364,7 +364,7 @@ static const char *dual_mode_word(const ui_dual_pane_t *p)
 }
 #endif
 
-// Status strip (P2): state pill, mode, monitor, lock, unread messages, signal, battery.
+// Status strip (P2): state pill, the channel's zone, mode, monitor, lock, unread messages, signal, battery.
 // A titled screen (prefix and / or name) on a display under UI_TALL_PX high merges its title into the strip
 // (wireframes 160x128 and 128x64): the pill shows only while not idle, the signal bars and the battery give way to the
 // title (Home shows the battery; the low battery banner warns on any screen). The prefix ("Quick") is kept whole; only
@@ -636,8 +636,9 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		bar_cjk_end(bcjk);
 		return sh_top;
 	}
-	// Left side: the mode, and one mode word when there is room for it with a space either side. In dual watch the
-	// mode is the selected channel's (the tuned one alternates) and the word is DUAL
+	// Left side: the channel's zone (between the state and the mode), the mode, and one mode word when there is room
+	// for it with a space either side. In dual watch the mode is the selected channel's (the tuned one alternates) and
+	// the word is DUAL
 	const char *mw = mode_word(v);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx)
@@ -645,7 +646,17 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	if (v->aprs_tx)
 		mw = "FM";
-	int lx = gfx_text(f, x, ty, mw, sfg);
+	int lx = x;
+	if (!v->vfo && v->zone_name[0] != '\0') {
+		// Fitted to what the mode and the right side leave, so a long name can't push the icons off the strip
+		char zfit[CODEPLUG_NAME_LEN + 1];
+		int avail = rx - lx - gfx_text_width(f, mw) - 2 * f->w;
+		if (avail >= 2 * f->w) {
+			gfx_text_fit(f, v->zone_name, avail, zfit, sizeof zfit);
+			lx = gfx_text(f, lx, ty, zfit, sfg) + f->w;
+		}
+	}
+	lx = gfx_text(f, lx, ty, mw, sfg);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx && strip_fits(f, lx, rx, TR(TOP_CHIP_DUAL, "DUAL")))
 		lx = gfx_text(f, lx + f->w, ty, TR(TOP_CHIP_DUAL, "DUAL"), swarn);
@@ -2608,18 +2619,19 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 // --- Home over pages (board_t.home_pages) ---
 // A 128x64 panel's one Home is dense: a channel, a talk target, chips and the last call in 55 px. A board that asks for
 // pages puts what the eye goes to first on page 1 (the channel, the last call, the hint row), one even band each and in
-// the large font, and the rest of the one Home on the pages after it. The arrows step between them
+// the large font, and the rest of the one Home on the pages after it. CONTEXT steps between them
 static uint8_t home_page = 1;
 
 void ui_home_page_step(int dir)
 {
 	if (board.home_pages < 2)
 		return;
+	int n = (int)board.home_pages;
 	int p = (int)home_page + (dir > 0 ? 1 : -1);
 	if (p < 1)
+		p = n;
+	else if (p > n)
 		p = 1;
-	if (p > (int)board.home_pages)
-		p = (int)board.home_pages;
 	home_page = (uint8_t)p;
 }
 

@@ -800,8 +800,8 @@ instead of a battery level and never warns about a low battery. The voltage's sc
 
 ### MD-9600 display
 
-A 128 x 64 monochrome screen. Menus show two rows a page in a larger font, and Home has two pages: **Up** and **Down**
-turn them, while the channel knob still steps the channel. The English and Chinese images share that layout.
+A 128 x 64 monochrome screen. Menus show two rows a page in a larger font, and Home has two pages: **P2**
+turns them, while **Up**, **Down** and the channel knob keep their usual jobs. The English and Chinese images share that layout.
 
 The Chinese image (`make BOARD=md9600 CONFIG_LANG_ZH=y`) is the lean one: no GPS, APRS, hotspot, USRP link, satellite
 tracking or SNMP. Every line on it is 16 pixels tall, so the strip, the lists (two rows a page) and the hint row all

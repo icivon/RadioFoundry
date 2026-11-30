@@ -467,8 +467,8 @@ and the list rows. English never leaves the 5x8 font, and the 8 px lines of a pa
 The layout is the board's, not the language's: the English image draws the same two pages, the same bars and the same
 two-row menus, so the radio looks the same whichever language the user picks.
 
-Home is split over two pages (`board_t.home_pages = 2`), the arrows turning them (`ui_home_key`); the channel knob still
-steps the channel, so the Up/Down on Home setting has nothing to do here. Page 1 is what the eye goes to first, one
+Home is split over two pages (`board_t.home_pages = 2`), P2 turning them (`ui_home_key`); the channel knob still
+steps the channel, and Up / Down keep their usual job (channel, zone or talk target, Settings > Keys > Up/Down on Home). Page 1 is what the eye goes to first, one
 even band each and in the 8x16 font: the channel (its number and name), the last call heard in a digital mode (who, the
 talkgroup and how long ago), and the hint row (P1 quick). Page 2 carries the rest of the one Home, the two bands the
 hint row leaves filled: the talk target with its ID on the upper one, then the chips (timeslot, color code, power and

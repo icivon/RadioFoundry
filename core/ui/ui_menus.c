@@ -7118,8 +7118,6 @@ static bool set_hidden(const set_item_t *s)
 		return !(feats() & UI_FEAT_VOLUME_KNOB);	// only where the MCU reads the knob
 	if (s->type != ST_ACTION && s->id == UI_SET_BCAST_STEP)
 		return !(feats() & UI_FEAT_BCAST);
-	if (s->type != ST_ACTION && s->id == UI_SET_UPDOWN_HOME)
-		return board.home_pages >= 2;	// the arrows turn Home's pages on this radio (docs/spec/ui.md 1)
 #if CONFIG_RX_EXT
 	if (s->type != ST_ACTION && s->id == UI_SET_RX_EXT)
 		return board.rx_ext_count == 0;	// a board with no measured range past its bands

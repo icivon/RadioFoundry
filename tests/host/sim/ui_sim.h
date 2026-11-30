@@ -23,7 +23,7 @@ typedef struct {
 	bool cjk_half;		// the board selects the 8x8 half-size CJK face (hal_display_t cjk_glyph_scale)
 	uint8_t menu_rows;	// menus show this many rows a page (hal_display_t menu_rows), 0: the UI's own density
 	bool lean_tools;	// Tools leaves out what this build doesn't have (board_t.hide_absent_tools)
-	uint8_t home_pages;	// Home over this many pages, the arrows stepping (board_t.home_pages)
+	uint8_t home_pages;	// Home over this many pages, CONTEXT stepping (board_t.home_pages)
 } sim_geom_t;
 
 // K full keypad, M navigation keys, V a mobile's front panel + hand-mic keypad, F few keys, P that front panel

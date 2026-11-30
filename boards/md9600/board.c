@@ -136,7 +136,7 @@ const board_t board = {
 	.context_label = "P2",
 	// A build without GPS, APRS or the MMDVM modes doesn't advertise them in Tools (boards/md9600/config.mk)
 	.hide_absent_tools = true,
-	// Home has two pages the arrows step through: the channel, the last call and the hint on the 128x64 panel's one
+	// Home has two pages P2 steps through: the channel, the last call and the hint on the 128x64 panel's one
 	// readable page, everything else (the zone, the talk target, the timeslot, color code and power) on the second
 	.home_pages = 2,
 	.radio = &md9600_radio,

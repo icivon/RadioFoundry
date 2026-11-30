@@ -95,8 +95,8 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
 - A small panel's Home can be split over pages instead (`board_t.home_pages`): page 1 is what the eye goes to first,
   the channel, the last call heard and the hint row, one even band each and in the large font; the pages after it carry
   what the one Home shows besides them (the talk target with its ID on the upper band, the timeslot, color code and
-  power on the lower one, where the chips draw in the large font: `ui_layout_t.chips_f`). The arrows
-  turn the pages, and the channel knob still steps the channel, so Settings > Keys > Up/Down on Home isn't listed there.
+  power on the lower one, where the chips draw in the large font: `ui_layout_t.chips_f`). CONTEXT
+  turns the pages, and the channel knob still steps the channel, so Up / Down keep their own job there.
 - The RX and TX screens put the number in the title ("TG 91") and the talkgroup's or contact's name on a line of its
   own; a talker alias takes two lines when it needs them. A private call's title says "Private" where a group call's
   says "TG": "Private 9991234" while transmitting (just "Private" where that doesn't fit), "Private to you" or
@@ -430,7 +430,7 @@ The same on every screen (information-architecture.md, key maps 7.1 to 7.5):
 | digits | Find on Home, numbered rows in lists, T9 letters in filters; nothing while PTT keys the radio; on FM the input task gives them, \* and # to the radio core as DTMF and the UI never sees them (`radio-features.md` 3.7) | speed dial (a toast for now); nothing while PTT keys the radio |
 | PTT | talk to the focused person or talkgroup once (one-shot), else the channel's target | |
 
-Radios without some keys fall back as the key maps say (few-key map F in the tests). Up / Down on a Home over pages turn
+Radios without some keys fall back as the key maps say (few-key map F in the tests). CONTEXT on a Home over pages turns
 them instead (`board_t.home_pages`). Up / Down on Home change the
 channel (Settings > Keys > Up/Down on Home: or the zone, or on a DMR channel the talk target, stepping through the
 channel's contact and its listen list; the arrow keys only: the channel knob, ENC_STEP, always steps the channel or the
@@ -465,7 +465,9 @@ UI gives an error beep and "PTT is off while locked: hold * to unlock".
 The same setting blocks Tone burst DOWN; UP always passes so locking cannot prevent an existing burst from ending.
 
 The state pill follows `radio_view_t.state`. RX also shows while the monitor holds an FM squelch open (MON stays beside
-the mode). DMR's monitor key is digital monitor and leaves it IDLE.
+the mode). DMR's monitor key is digital monitor and leaves it IDLE. Between the state pill and the mode the strip shows
+the channel's zone (`radio_view_t.zone_name`), shortened to the room the mode and the right side leave, and dropped when
+there is none.
 
 On DMR the pill shows TX whenever the stack is on the air, with or without PTT. Data burst lists (ARS, SMS, a
 position, a call alert or its ACK, the IP gateway, a roaming probe) set `RS_TX` with `RDMR_TX_DATA` (`dmr_follow`).
