@@ -572,10 +572,11 @@ static void speaker_warm(bool on)
 }
 
 // The amplifier takes about 60 ms from unmute to sound (by a microphone at the speaker: with the default 20 ms lead-in
-// a lone 25 or 40 ms beep was lost and longer ones lost their start; with 80 ms every beep plays whole). A mobile on
-// a supply: the amplifier stays up for 30 s after the last key, PTT, reception or beep, so those play at once
+// a lone 25 or 40 ms beep was lost and longer ones lost their start; with 80 ms every beep plays whole). No warm hold
+// (speaker_hang_s 0): held warm the amplifier is unmuted with nothing through it, so the analog path leaks its noise
+// floor for the whole hold. Each beep still brings the amplifier up inside its 80 ms lead-in
 const hal_audio_t md9600_audio = { .start = audio_start, .stop = audio_stop, .speaker_pcm = speaker_pcm,
-				   .speaker_lead_ms = 80, .speaker_warm = speaker_warm, .speaker_hang_s = 30,
+				   .speaker_lead_ms = 80, .speaker_warm = speaker_warm, .speaker_hang_s = 0,
 				   .stream_stats = stm32_i2s_pcm_stream_stats };
 #endif
 
