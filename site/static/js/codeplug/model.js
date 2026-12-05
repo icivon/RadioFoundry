@@ -50,7 +50,7 @@ export function decode(image) {
 	for (let n = 1; n <= LIMITS.channels; n++) {
 		if (!channelUsed(b, n)) continue;
 		const c = decodeChannel(b.subarray(channelAddr(n), channelAddr(n) + CH_SIZE));
-		if (c) m.channels.push(linkRefs(m, { number: n, ...c }));
+		if (c) m.channels.push(followListen(linkRefs(m, { number: n, ...c })));
 	}
 	decodeModes(m, b);
 	for (const a of VFO) {
@@ -139,6 +139,7 @@ const CHANNEL_KEYS = [
 	"name", "rxHz", "txHz", "mode", "power", "tot", "rxTone", "txTone", "bw", "rxOnly", "allSkip", "zoneSkip", "vox",
 	"squelch", "colorCode", "timeslot", "contact", "rxList", "aprs", "dmrId", "noBeep", "noEco", "dmo", "roam",
 	"aliasTs1", "aliasTs2", "useLocation", "lat", "lon", "sfr", "sfrA", "sfrB", "toneBurst",
+	"acceptBadCrc",
 ];
 
 function flatChannel(c) {
@@ -257,7 +258,7 @@ export function newChannel(fields = {}) {
 		txTone: "", bw: 12.5, rxOnly: false, allSkip: false, zoneSkip: false, vox: false, squelch: 0, colorCode: 1,
 		timeslot: 1, contact: null, rxList: null, aprs: null, dmrId: 0, noBeep: false, noEco: false, dmo: false,
 		roam: false, aliasTs1: 0, aliasTs2: 0, useLocation: false, lat: 0, lon: 0, sfr: false, sfrA: 0, sfrB: 0,
-		toneBurst: false, kind: 0, ...fields,
+		toneBurst: false, acceptBadCrc: false, kind: 0, ...fields,
 	};
 }
 
@@ -292,6 +293,17 @@ export function listenBand(hz) {
 	if (hz >= AIR_HZ[0] && hz < AIR_HZ[1]) return "air";
 	if (hz >= BCAST_HZ[0] && hz < BCAST_HZ[1]) return "bcast";
 	return null;
+}
+
+// A channel whose RX is in a listen band is RX only with TX on RX, as the radio's channel editor saves it: no stray TX
+// frequency from before (a channel read, imported or edited elsewhere) is shown, exported or written. A TX frequency
+// in a listen band makes the channel RX only too. Returns c
+export function followListen(c) {
+	if (listenBand(c.rxHz)) {
+		c.rxOnly = true;
+		c.txHz = c.rxHz;
+	} else if (listenBand(c.txHz)) c.rxOnly = true;	// no radio transmits there: the channel is RX only
+	return c;
 }
 
 // --- Validation ---
@@ -333,8 +345,6 @@ export function validate(m, { bands = null, features = null } = {}) {
 		if (c.mode === "dmr" && !c.kind && !c.contact && !c.rxOnly) warn("channels", c, "contact", "no_contact");
 		const band = listenBand(c.rxHz);
 		if (band && c.mode === "dmr") warn("channels", c, "mode", `listen_dmr_${band}`);
-		const txBand = listenBand(c.txHz);
-		if (txBand && !c.rxOnly) warn("channels", c, "rxOnly", `listen_tx_${txBand}`);
 		for (const k of REFS) if (typeof c[k] === "number") warn("channels", c, k, "dangling", { number: c[k] });
 		if (c.dmrId > 0xFFFFFF) err("channels", c, "dmrId", "id_range");
 	}

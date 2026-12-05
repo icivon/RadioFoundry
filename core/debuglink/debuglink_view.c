@@ -71,7 +71,8 @@ static const char *deny_key(uint8_t d)
 	static const char *const names[] = { "none", "rx_only", "band", "timeout", "no_freq", "mode", "no_codec",
 					     "no_dmr", "busy", "no_repeater", "rejected", "hotspot", "no_id", "inhibit",
 					     "battery", "am", "bcast", "sfr_rpt", "hwopt", "refused", "ceased", "bench",
-					     "trunk", "air_no_tx" };
+					     "trunk", "air_no_tx", "aes_key", "aes_wait", "not_dmr",
+					     "data_encrypted" };
 	return d < sizeof(names) / sizeof(names[0]) ? names[d] : "?";
 }
 
@@ -89,6 +90,7 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "view=%u\n", DL_VIEW_VERSION);
 	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
 	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
+	dl_text(t, "data_deny=%s\npacket_deny=%s\n", deny_key(v->data_deny), deny_key(v->packet_deny));
 	dl_text(t, "can_tx=%u\n", board_can_tx() ? 1u : 0u);
 	{
 		tx_limit_info_t l;
@@ -99,6 +101,13 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "mode=%s\n", mode_key(v->ch.mode));
 	dl_text(t, "am=%u\nbcast=%u\nbcast_fault=%u\nbcast_khz=%u\n", v->am, v->bcast, v->bcast_fault, (unsigned)v->bcast_khz);
 	dl_text(t, "vfo=%u\nvfo_index=%u\n", v->vfo, v->vfo_index);
+#if CONFIG_SATELLITE_TLE
+	radio_satellite_view_t satellite;
+	bool have_satellite = radio_get_satellite_view(&satellite);
+	dl_text(t, "satellite.tracking=%u\nsatellite.index=%u\nsatellite.status=%u\nsatellite.pass_valid=%u\n",
+		satellite.tracking.tracking, satellite.tracking.index, satellite.tracking.status,
+		have_satellite && satellite.valid);
+#endif
 	dl_text(t, "zone_index=%u\nzone_pos=%u\nzone_size=%u\nzone_count=%u\n", v->zone_index, v->zone_pos, v->zone_size,
 		(unsigned)codeplug_zone_count());
 	dl_text_kv_str(t, "zone_name", v->zone_name);
@@ -114,6 +123,36 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 		dl_text(t, l ? "/%s" : "%s", board_power_name(l, v->ch.tx_hz));
 	}
 	dl_text(t, "\n");
+	// The board's bands in Hz, so a HIL test skips a frequency the radio can't tune instead of failing on it
+	dl_text(t, "bands=");
+	for (uint8_t i = 0; i < board_band_count(); i++) {
+		dl_text(t, "%s%u-%u", i != 0 ? "," : "", (unsigned)board.bands[i].lo_hz, (unsigned)board.bands[i].hi_hz);
+	}
+	dl_text(t, "\n");
+	dl_text(t, "temporary=%u\ntemp=0x%02x\n", v->temporary, v->temp);
+	dl_text(t, "split=%u\nsplit_ok=%u\n", v->split, v->split_ok);	// radio-features.md 6.3
+	dl_text(t, "squelch=%u\nmonitor=%u\ntone_ok=%u\n", v->squelch, v->monitor, v->tone_ok);
+	dl_text(t, "rssi_dbm=%d\nnoise=%u\nsql_close=%u\n", v->rssi_dbm, v->noise, v->sql_close);
+	dl_text(t, "tx_elapsed_ms=%u\ntot_s=%u\n", (unsigned)v->tx_elapsed_ms, v->tot_s);
+	dl_text(t, "last_rx_ms=%u\nlast_tx_ms=%u\ntx_auto=%u\nwakes=%u\n", (unsigned)v->last_rx_ms,
+		(unsigned)v->last_tx_ms, v->tx_auto, radio_view_wakes(v));
+	dl_text(t, "vfo_step_hz=%u\nvfo_drop=%u\n", (unsigned)v->vfo_step_hz, v->vfo_drop);
+	dl_text(t, "codeplug=%s\n", v->source < 3 ? sources[v->source] : "?");
+	dl_text(t, "hotspot=%u\n", v->hotspot);
+	if (v->hotspot) {
+		dl_text(t, "hs_power=%u\n", v->hs_power);	// the power level the hotspot keys (the host's RF level)
+	}
+	uint32_t handled, dropped;
+	radio_req_stats(&handled, &dropped);
+	dl_text(t, "req_handled=%u\nreq_dropped=%u\nch_read_errors=%u\n", (unsigned)handled, (unsigned)dropped,
+		(unsigned)codeplug_channel_errors());
+	dl_text(t, "serial=%u\n", (unsigned)radio_view_serial());
+}
+
+// The transmit power's keys (power calibration, the DMR PA key-up), empty on a radio without either: in the core
+// section until view version 6, where they made it outgrow a reply (truncated=1 before hs_power)
+static void power_section(const radio_view_t *v, dl_text_t *t)
+{
 	if (board.radio != NULL && board.radio->tx_drive_level != NULL) {
 		// The PA drive of each level at the channel's transmit frequency (power calibration)
 		dl_text(t, "tx_drive=");
@@ -130,34 +169,14 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 		uint16_t top, ref, ahead, max;
 		pa_keyup_t k = pa_keyup_last(&top, &ref);
 		pa_keyup_limits(&ahead, &max);
-		dl_text(t, "pa_keyup=%u/%u/%u/%u/%u/%u/%u\n", (unsigned)ku->dead_pm, (unsigned)ku->knee_us,
+		dl_text(t, "pa_keyup=%u/%u/%u/%u/%u/%u/%u/%u\n", (unsigned)ku->dead_pm, (unsigned)ku->knee_us,
 			(unsigned)ku->slope_us, (unsigned)ku->window_us, (unsigned)ku->settle_us, (unsigned)ku->pa_us,
-			(unsigned)ku->ease_pm);
+			(unsigned)ku->ease_pm, (unsigned)ku->lift_pm);
 		dl_text(t, "pa_keyup.limits=%u/%u\n", (unsigned)ahead, (unsigned)max);
 		dl_text(t, "pa_keyup.last=%u/%u/%u/%u/%u/%u/%u\n", (unsigned)k.boost, (unsigned)k.drive, (unsigned)k.boost_us,
 			(unsigned)k.pa_us, (unsigned)k.drive_us, (unsigned)top, (unsigned)ref);
 	}
 #endif
-	// The board's bands in Hz, so a HIL test skips a frequency the radio can't tune instead of failing on it
-	dl_text(t, "bands=");
-	for (uint8_t i = 0; i < board_band_count(); i++) {
-		dl_text(t, "%s%u-%u", i != 0 ? "," : "", (unsigned)board.bands[i].lo_hz, (unsigned)board.bands[i].hi_hz);
-	}
-	dl_text(t, "\n");
-	dl_text(t, "temporary=%u\ntemp=0x%02x\n", v->temporary, v->temp);
-	dl_text(t, "squelch=%u\nmonitor=%u\ntone_ok=%u\n", v->squelch, v->monitor, v->tone_ok);
-	dl_text(t, "rssi_dbm=%d\nnoise=%u\n", v->rssi_dbm, v->noise);
-	dl_text(t, "tx_elapsed_ms=%u\ntot_s=%u\n", (unsigned)v->tx_elapsed_ms, v->tot_s);
-	dl_text(t, "last_rx_ms=%u\nlast_tx_ms=%u\ntx_auto=%u\nwakes=%u\n", (unsigned)v->last_rx_ms,
-		(unsigned)v->last_tx_ms, v->tx_auto, radio_view_wakes(v));
-	dl_text(t, "vfo_step_hz=%u\nvfo_drop=%u\n", (unsigned)v->vfo_step_hz, v->vfo_drop);
-	dl_text(t, "codeplug=%s\n", v->source < 3 ? sources[v->source] : "?");
-	dl_text(t, "hotspot=%u\n", v->hotspot);
-	uint32_t handled, dropped;
-	radio_req_stats(&handled, &dropped);
-	dl_text(t, "req_handled=%u\nreq_dropped=%u\nch_read_errors=%u\n", (unsigned)handled, (unsigned)dropped,
-		(unsigned)codeplug_channel_errors());
-	dl_text(t, "serial=%u\n", (unsigned)radio_view_serial());
 }
 
 static void channel_section(const radio_view_t *v, dl_text_t *t)
@@ -361,13 +380,14 @@ static void link_section(dl_text_t *t)
 	dl_text(t, "ui.screen=%s\n", ui_screen_name());
 	ui_app_status_t u;
 	ui_get_status(&u);
-	dl_text(t, "ui.depth=%u\nui.focus=%u\nui.count=%u\nui.locked=%u\nui.unlock_key=%s\n", (unsigned)u.depth,
-		(unsigned)u.focus, (unsigned)u.count, (unsigned)u.locked, u.unlock_key);
+	dl_text(t, "ui.depth=%u\nui.focus=%u\nui.count=%u\nui.locked=%u\nui.unlock_key=%s\nui.gps=%u\n", (unsigned)u.depth,
+		(unsigned)u.focus, (unsigned)u.count, (unsigned)u.locked, u.unlock_key, (unsigned)u.gps);
 	dl_text(t, "ui.banner=%s\nui.toast=%s\nui.query=%s\nui.draws=%u\nui.dual=%u\n", u.banner, u.toast, u.query,
 		(unsigned)u.draws, u.dual);
 	dl_text(t, "input.idle_ms=%u\nui.backlight=%u\n", (unsigned)input_idle_ms(), ui_backlight());
 	if (board.display != NULL && board.display->panel != NULL) {
-		hal_display_panel_t pi;
+		// A board's hook fills only what it knows: the rest must read as not known, never as stack contents
+		hal_display_panel_t pi = { .factory = -1 };
 		board.display->panel(&pi);
 		if (pi.factory < 0) {
 			dl_text(t, "display.panel_raw=none\n");
@@ -548,6 +568,7 @@ static void board_section(dl_text_t *t)
 	char line[80];
 
 	dl_text_kv_str(t, "board.name", board.name);
+	dl_text(t, "board.variant_mismatch=%u\n", board_variant_mismatch() ? 1u : 0u);
 	for (uint8_t i = 0; board.view_line != NULL && i < 0xFFu && !t->full; i++) {
 		if (!board.view_line(i, line, sizeof(line))) {
 			break;
@@ -587,7 +608,11 @@ static const char *const section_names[DL_VIEW_COUNT] = { "core", "channel", "dm
 						  "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
 						  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc",
 						  "net_link", "cps", "board", "audio", "t3", "t3_svc", "t3_roam", "voice_cap", "t3_msg",
-						  "t3_ra", "p25", "p25_trunk", "nxdn" };
+						  "t3_ra", "p25", "p25_trunk", "nxdn", "power",
+#if CONFIG_DEBUGLINK_DMRIP
+						  "dmrip",
+#endif
+};
 
 const char *debuglink_view_name(uint8_t section)
 {
@@ -722,9 +747,17 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 	case DL_VIEW_P25_TRUNK:
 		debuglink_view_p25_trunk(t);
 		break;
+	case DL_VIEW_POWER:
+		power_section(v, t);
+		break;
 	case DL_VIEW_NXDN:
 		debuglink_view_nxdn(v, t);
 		break;
+#if CONFIG_DEBUGLINK_DMRIP
+	case DL_VIEW_DMRIP:
+		debuglink_view_dmrip(t);
+		break;
+#endif
 	case DL_VIEW_USRP:
 #if CONFIG_NET_USRP
 		usrp_net_view(t);

@@ -56,6 +56,11 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define CH_DMR_ID	0x27u
 #define CH_SFR_B	0x2Au	// SFR byte B (ours); bit 6 the FM tone burst, read without the SFR flag
 #define SFRB_TONE_BURST	0x40u
+// Bits 5-4: 2 = accept a failed CRC on control messages and LC (channel_t.accept_bad_crc); any other value is off.
+// A pattern, not one bit, so the 0xFF a writer fills unknown bytes with, and the 0xBF earlier versions of ours left
+// there, read as off
+#define SFRB_BAD_CRC_MASK	0x30u
+#define SFRB_BAD_CRC_ON		0x20u
 #define CH_RX_GROUP	0x2Bu
 #define CH_CC		0x2Cu
 #define CH_CONTACT	0x2Eu
@@ -709,6 +714,7 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	out->no_eco = (r[CH_LFLAG1] & LFLAG1_NO_ECO) != 0;
 	out->roam = (r[CH_LFLAG1] & LFLAG1_ROAM) != 0;
 	out->tone_burst = r[CH_SFR_B] != 0xFFu && (r[CH_SFR_B] & SFRB_TONE_BURST) != 0;	// 0xFF: a writer that fills unknown bytes
+	out->accept_bad_crc = (r[CH_SFR_B] & SFRB_BAD_CRC_MASK) == SFRB_BAD_CRC_ON;
 	if (r[CH_LFLAG1] & LFLAG1_SFR) {
 		out->sfr_flag1 = LFLAG1_SFR;
 		out->sfr_a = r[CH_SFR_A];
@@ -754,12 +760,10 @@ void codeplug_openfw_encode(const channel_t *ch, uint8_t *r)
 	r[CH_LFLAG1] = (uint8_t)((r[CH_LFLAG1] & ~(LFLAG1_ID | LFLAG1_NO_BEEP | LFLAG1_NO_ECO | LFLAG1_DMO)) |
 				 (ch->dmr_id != 0 ? LFLAG1_ID : 0) | (ch->no_beep ? LFLAG1_NO_BEEP : 0) |
 				 (ch->no_eco ? LFLAG1_NO_ECO : 0) | (ch->dmo ? LFLAG1_DMO : 0));
-	// The rest of SFR byte B is kept as read (the SFR fields are read only here). Never 0xFF, which reads as "not
-	// set": with the burst on over a byte a writer filled, the unused bits 5-4 are cleared
-	r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~SFRB_TONE_BURST) | (ch->tone_burst ? SFRB_TONE_BURST : 0));
-	if (r[CH_SFR_B] == 0xFFu) {
-		r[CH_SFR_B] = 0xCFu;
-	}
+	// The rest of SFR byte B is kept as read (the SFR fields are read only here). Bits 5-4 are always written, so the
+	// byte is never 0xFF, which reads as "not set"
+	r[CH_SFR_B] = (uint8_t)((r[CH_SFR_B] & ~(SFRB_TONE_BURST | SFRB_BAD_CRC_MASK)) |
+				(ch->tone_burst ? SFRB_TONE_BURST : 0) | (ch->accept_bad_crc ? SFRB_BAD_CRC_ON : 0));
 	uint32_t tot = (ch->tot_s + 14u) / 15u;
 	r[CH_TOT] = (uint8_t)(tot > 255u ? 255u : tot);
 	// Each timeslot's talker alias field: its text bit and its position (APRS) bit
@@ -1382,6 +1386,9 @@ bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
 	copy_name(out->comment, &b[0x1F], CODEPLUG_APRS_COMMENT);
 	uint8_t amb = magic == APRS_MAGIC ? (uint8_t)(b[0x3D] >> 5) : (uint8_t)((b[0x3D] >> 4) & 7u);
 	out->ambiguity = amb <= 4 ? amb : 4;
+	if (!freq(&b[0x37], &out->tx_hz)) {
+		out->tx_hz = 0;
+	}
 	return true;
 }
 
@@ -1404,7 +1411,8 @@ static void put_aprs_path(uint8_t *p, const char *text)
 	}
 }
 
-bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
+// Rewrite len bytes at off of configuration n's record, after checking it holds a configuration
+static bool aprs_patch(uint8_t n, uint8_t off, const uint8_t *bytes, uint8_t len)
 {
 	uint8_t b[APRS_SIZE];
 	if (n < 1 || n > CODEPLUG_APRS_CONFIGS) {
@@ -1414,12 +1422,8 @@ bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
 	storage_lock();
 	bool ok = source == CODEPLUG_OPENFW && flash_read(addr, b, sizeof(b));
 	uint16_t magic = le16(&b[0x3E]);
-	ok = ok && b[0] != 0xFF && b[0] != 0x00 && (magic == APRS_MAGIC || magic == APRS_MAGIC - 1u);
-	if (ok) {
-		put_aprs_path(&b[0x0F], path1);
-		put_aprs_path(&b[0x16], path2);
-		ok = flash_write(addr + 0x0Fu, &b[0x0F], 14);
-	}
+	ok = ok && b[0] != 0xFF && b[0] != 0x00 && (magic == APRS_MAGIC || magic == APRS_MAGIC - 1u) &&
+	     flash_write(addr + off, bytes, len);
 	if (ok) {
 		serial++;
 	}
@@ -1427,26 +1431,24 @@ bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
 	return ok;
 }
 
+bool codeplug_set_aprs_path(uint8_t n, const char *path1, const char *path2)
+{
+	uint8_t p[14];
+	put_aprs_path(&p[0], path1);
+	put_aprs_path(&p[7], path2);
+	return aprs_patch(n, 0x0Fu, p, sizeof(p));
+}
+
 bool codeplug_set_aprs_ssid(uint8_t n, uint8_t ssid)
 {
-	uint8_t b[APRS_SIZE];
-	if (n < 1 || n > CODEPLUG_APRS_CONFIGS || ssid > 15) {
-		return false;
-	}
-	uint32_t addr = APRS_BASE + (uint32_t)(n - 1u) * APRS_SIZE;
-	storage_lock();
-	bool ok = source == CODEPLUG_OPENFW && flash_read(addr, b, sizeof(b));
-	uint16_t magic = le16(&b[0x3E]);
-	ok = ok && b[0] != 0xFF && b[0] != 0x00 && (magic == APRS_MAGIC || magic == APRS_MAGIC - 1u);
-	if (ok) {
-		b[0x08] = ssid;
-		ok = flash_write(addr + 0x08u, &b[0x08], 1);
-	}
-	if (ok) {
-		serial++;
-	}
-	storage_unlock();
-	return ok;
+	return ssid <= 15 && aprs_patch(n, 0x08u, &ssid, 1);
+}
+
+bool codeplug_set_aprs_freq(uint8_t n, uint32_t hz)
+{
+	uint8_t f[4];
+	put_freq(f, hz);
+	return aprs_patch(n, 0x37u, f, sizeof(f));
 }
 #endif
 
@@ -1549,11 +1551,19 @@ static bool contact_decode(const uint8_t *r, contact_t *out)
 	return true;
 }
 
+// The contacts are read on the built-in set too: the first contact saved from the keypad (a new or a sanitized radio)
+// needs its free slot and duplicate check, and a contact the CPS stored beside no channels is still there. Not
+// another firmware's: codeplug_start_new clears them before the first edit
+static bool contacts_shown(void)
+{
+	return source == CODEPLUG_OPENFW || (source == CODEPLUG_BUILTIN && !codeplug_foreign());
+}
+
 bool codeplug_contact(uint16_t index, contact_t *out)
 {
 	uint8_t r[CONTACT_SIZE];
 	storage_lock();
-	bool ok = source == CODEPLUG_OPENFW && index >= 1 && index <= CODEPLUG_CONTACTS_MAX &&
+	bool ok = contacts_shown() && index >= 1 && index <= CODEPLUG_CONTACTS_MAX &&
 		  flash_read(CONTACT_BASE + (index - 1u) * CONTACT_SIZE, r, sizeof(r));
 	storage_unlock();
 	return ok && contact_decode(r, out);
@@ -1562,7 +1572,13 @@ bool codeplug_contact(uint16_t index, contact_t *out)
 
 bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx)
 {
-	if (source != CODEPLUG_OPENFW) {
+	if (source == CODEPLUG_BUILTIN && codeplug_foreign()) {
+		// Another firmware's contacts: none shown, every slot free (the first edit clears them)
+		for (uint16_t index = 1; index <= CODEPLUG_CONTACTS_MAX && fn(index, NULL, ctx); index++) {
+		}
+		return true;
+	}
+	if (!contacts_shown()) {
 		return false;
 	}
 	contact_t c;
