@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // LD6100: board descriptor. Compile-only bring-up skeleton (docs/spec/hardware-ld6100.md 4): no pin of this radio is
-// measured yet, so every interface here is a placeholder that drives no hardware — the display is the RT10's headless
-// 128x64 mono one, the key scan finds no keys, the radio refuses to tune or transmit, and the flash offers nothing.
+// measured yet, so every interface here is a placeholder that drives no hardware — the display is a headless 128x64
+// mono frame buffer, the key scan finds no keys, the radio refuses to tune or transmit, and the flash offers nothing.
 // The transmit bands carry tx = false, so the core refuses to transmit even if the stub one day could: the first
-// image on the radio must have RF transmit disabled (docs/spec/hardware-ld6100.md 4.3)
+// image on the radio must have RF transmit disabled, and board_rf_safe() keeps it off (docs/spec/hardware-ld6100.md 4)
 #include "board.h"
 #include "config.h"
 #include "ld6100.h"
@@ -45,10 +45,10 @@ const board_t board = {
 #endif
 #endif
 #if CONFIG_APRS_AFSK
-	.afsk = &hrc_afsk,		// through the HR_C7000, as on the other FD6818 radios
+	.afsk = &hrc_afsk,		// through the HR_C7000, as on the platform's other FD6818 radios
 #endif
 #if CONFIG_HOSTLINK
-	.host_port = &hrc_host_uart_stream,	// the programming cable's UART0, as the DM-32's (unverified)
+	.host_port = &hrc_host_uart_stream,	// the programming cable's UART0 (unverified: another radio's interface is reported to match)
 #endif
 	.system = &hrc_system,
 	.battery_low_mv = 0,		// the battery sensing isn't measured: no warnings yet
@@ -56,9 +56,9 @@ const board_t board = {
 };
 
 // Transmitter off from any context (board.h, docs/spec/crash-log.md 8). No TX control pin of this radio is measured
-// yet (docs/spec/hardware-ld6100.md 4.3), so there is nothing to drive: the core's tx = false band table is what
-// keeps the transmitter off. RAM code, register writes only; each pin arrives here the way the DM-32's
-// board_rf_safe does, as its wiring is measured
+// yet (docs/spec/hardware-ld6100.md 4.1), so there is nothing to drive: the core's tx = false band table is what
+// keeps the transmitter off. RAM code, register writes only; each pin arrives here the way the platform's other
+// boards place theirs, as its wiring is measured
 HRC_RAMFUNC void board_rf_safe(void)
 {
 }

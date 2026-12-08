@@ -16,10 +16,11 @@ extern const hal_radio_t ld6100_radio;
 extern const hal_power_t ld6100_power;
 extern hal_flash_t ld6100_flash;
 
-// The keys the radio has (it is a handheld): the PTT is owner-reported, the rest is unmeasured
-// (docs/spec/hardware-ld6100.md 3.1), so no other key has a name yet. The key scan finds no key (input_ld6100.c) and
-// the board has no key map (board.c): nothing drives any of them. Each measured key takes its name here, before
-// KEY_COUNT, and its bit in the scan
+// The keys the radio has (it is a handheld): the stock build has a 12-key digit pad (0-9, *, #), function keys and a
+// double PTT, with a key lock that treats the keypad and the side/top keys as two groups (docs/spec/hardware-ld6100.md
+// 2.3). The wiring is unmeasured, so no bit is assigned and only the PTT has a name: the key scan finds no key
+// (input_ld6100.c) and the board has no key map (board.c), so nothing drives any of them. Each key takes its name here,
+// before KEY_COUNT, when its physical bit is measured (docs/spec/hardware-ld6100.md 3.1)
 enum { KEY_PTT, KEY_COUNT };
 
 #endif

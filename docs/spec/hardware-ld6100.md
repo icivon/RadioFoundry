@@ -3,9 +3,10 @@
 
 # LD6100 preliminary feasibility research
 
-Status: preliminary research, updated 2026-11-22. This is not a complete hardware specification or a supported-radio
-claim. It records the supplied firmware's identity and the owner's teardown observations. The physical observations
-have not yet been independently checked against schematics, pin measurements, or operation on the radio.
+Status: preliminary research, updated 2026-12-08. This is not a complete hardware specification or a supported-radio
+claim. It records the supplied firmware's identity, the owner's teardown observations, and the owner's static
+analysis of a stock image (section 2.3). The physical observations have not yet been independently checked against
+schematics, pin measurements, or operation on the radio.
 
 ## 1. Finding
 
@@ -16,9 +17,9 @@ observation or a full board map.
 
 Under these observations, the port has a promising reuse path through `platform/hrc7000` and
 `drivers/modem/hrc7000`. The reported FD6818 also has driver code in the repository. Board-specific RF setup, display,
-keypad, audio, flash, boot/update and calibration work remain. The reported color landscape display and
-numeric/function keys can use the shared display and input abstractions once their hardware interfaces are known.
-UHF/VHF operation is also reported.
+keypad, audio, flash, boot/update and calibration work remain. The reported color display (RGB565, 128×160
+portrait-native per the stock-image analysis, mounted landscape) and the numeric/function keys can use the shared
+display and input abstractions once their hardware interfaces are known. UHF/VHF operation is also reported.
 
 The owner's observations also identify two 8-pin flash packages, marked `25Q128ESIG` and `25Q16ESIG` (one `1`/`I`
 character is unclear), plus other unidentified packages. Their roles are not yet established. The GPS module is not
@@ -37,8 +38,8 @@ measurements or confirmed functional assignments.
 | Flash packages | `25Q128ESIG`: SPI, 128 Mbit (16 MiB), rated clock 133 MHz; `25Q16ESIG`: SPI, 16 Mbit (2 MiB), rated clock 133 MHz (owner-provided part information; one marking character may be `1` or `I`) | Which device is XIP program flash versus data storage; actual bus clock, chip-select wiring, erase geometry and protected/calibration ranges |
 | Flash backups | Owner reports that both SPI flash chips have been backed up | Record each dump's exact chip, byte length and SHA-256; verify it is a complete raw read and confirm a tested restore path before any write |
 | Other packages | `5802N` (24-pin), `TDA2822G`, and `SLM680G` beside the display flex | Their roles and connections. `5802N` may be an RDA5802N marking; `TDA2822G` may be an audio amplifier; neither assignment is confirmed |
-| Display | Color, landscape; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below | Resolution, controller identity, bus, pinout, color depth and initialization requirements; whether nearby markings are model/date codes |
-| Controls | Numeric keys and function keys | Key matrix/direct GPIO wiring, key labels and mapping |
+| Display | Color, landscape as mounted; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below. The owner's stock-image static analysis (section 2.3) reads the panel as RGB565 color, 128×160 portrait-native (inferred) | Panel controller identity, bus, pinout and initialization; the measured pixel geometry and mounting orientation; whether nearby markings are model/date codes |
+| Controls | Numeric keys and function keys. The stock-image analysis (section 2.3) adds: a 12-key digit pad, double PTT, keypad vs side-key lock groups, and integer key values on the debug output | Key matrix/direct GPIO wiring, key labels and mapping |
 | Bands | UHF and VHF | Exact RX/TX ranges, power levels and band-specific RF paths |
 | Audio | 8-ohm, 2-watt speaker | Amplifier and codec routing, gain, mute and control connections |
 | GPS | No GPS module populated; a board location is available for a possible later modification | Whether pads, power, UART and antenna path are routed and usable; module compatibility and firmware support |
@@ -89,8 +90,9 @@ roles have been verified.
 
 The firmware inspection alone is insufficient to establish the memory map, bootloader, codec location, or peripheral
 wiring. The HR_C7000 and FD6818 identification above comes from the owner's teardown, not from claims about the
-firmware's internals. No disassembly, code reconstruction, codec extraction, or implementation based on firmware
-internals was performed. The hash identifies this particular local file; it does not prove its origin or authenticity.
+firmware's internals. No disassembly, code reconstruction, codec extraction, or implementation based on this file's
+internals was performed; the owner's separate static analysis of another build is recorded in section 2.3, kept to
+hardware facts. The hash identifies this particular local file; it does not prove its origin or authenticity.
 
 The file is ignored by `codecs/.gitignore` and is not tracked. Keep the vendor image, any radio readout, extracted
 codec, and merged image local; do not commit or publish them.
@@ -165,6 +167,32 @@ The two SPI flash capacities make a 2 MiB program flash and 16 MiB data flash a 
 assignment is unconfirmed. The supplied 725,656-byte image fits within 2 MiB; that size fit does not prove which chip
 stores it or the erase geometry. The stated 133 MHz is each flash part's rated maximum, not a measured board clock.
 
+### 2.3 The owner's static analysis of a stock image
+
+The owner separately analyzed another stock build, `LD6100_V1.01.02.0009.bin` (724,888 bytes, ending at `0xB0F97`;
+a different build from the 0010 file in section 2, which is 725,656 bytes), by static inspection only — strings,
+tables and byte patterns. The image and the analysis stay outside the repository; this section records only the
+hardware facts that came out of it. Confidence here follows the analysis's own grading: A = directly visible in the
+image, B = inferred from structure, C = absent from the image, needs the hardware.
+
+| Fact | Value | Confidence |
+|---|---|---|
+| Platform identity | The IAP tool names itself `C7000 IAP Tool V2.15`; the image carries `C7000` module and version strings. This corroborates the HR_C7000 teardown observation with the vendor's own tooling | A (direct strings) |
+| Image base | Every 32-bit pointer in the image lands in `0x0300_0000`–`0x030B_xxxx`, so the image is linked at `0x0300_0000` with the application at `0x0300C000` — matching the IAPTool profile (section 1) and the other HR_C7000 radios' layouts | A (pointer range) |
+| Pixel format | Color TFT driven as RGB565 (16 bpp), little-endian: large blocks of 16-bit pixel data (icons, backgrounds) and 16-level grayscale/theme constant pairs that a 1 bpp mono panel would not produce | A (byte patterns) |
+| Panel geometry | 128×160 portrait, 40,960-byte frame buffer. Inferred, not measured: the image carries no size constant; the figure comes from the 1.77″ panel class, the 16×16 CJK and 8×16/7×8 latin bitmap fonts, and the 8-characters-per-line text layout. The owner's photo shows the panel mounted landscape, so the final geometry and orientation are still a measurement item | B |
+| Fonts | 16×16 CJK and 8×16/7×8 latin, 1 bpp bitmaps, addressed through an `{id, offset, length}` index table | A/B |
+| Resource bank | Font, icon and resource pointers point into a `0x0100_0000` segment outside the image: the panel's fonts and icons live in a second storage bank, presumably the 16 MiB SPI flash. This is the first evidence toward the flash-role question (section 4.1) | B (pointer range only) |
+| Backlight | No brightness, contrast or backlight-time entry exists in the stock UI's strings: the panel's parameters are fixed in the build, not user-adjustable | A (string search) |
+| Keypad | 12 digit keys (`0`–`9`, `*`, `#`), function keys, double PTT; key lock distinguishes the keypad group from the side/top keys; T9 and full-pinyin CJK text input | A (key character and T9 tables) |
+| Key events | Keys reach the MMI as plain integers, printed on the debug output as `KEY_INPUT: <decimal>`. The image contains no key-number table and no row×column matrix table: the scan is code. Once the debug UART is up, the number-to-key table is readable by pressing keys; the matrix scale still needs the electrical test | A (string + structure search) |
+| RTOS | uC/OS-III; task names include `mmi`, `radio`, `pccom` and `panelcom`, so the panel and keys may sit behind a separate scanner (unconfirmed) | A/B |
+
+The analysis found no panel controller identity, no resolution constant, and no readable key-number enumeration —
+those stay with the verification plan (T1/T2/T4/T5 in section 4.1's questions). The analysis document itself stays
+with the owner; no menu text, string table, font data or key mapping from the image is reproduced here, and no
+implementation derives from the image's structure (section 6).
+
 The selected first test is a boot/debug-link image with RF transmit disabled. It cannot yet be built as a reliable
 radio-specific test image because the debug UART pins and baud, power-latch behavior, and safe RF-off pins are unknown.
 The reported side-key + PTT entry and CH340 cable are a useful starting point, but a verified protocol match is needed
@@ -205,7 +233,10 @@ GPS as a working capability until a module is installed and its power, UART and 
 ### 3.1 Key layout and count: test and adaptation plan
 
 The owner's observations establish that the LD6100 has numeric and function keys, but not their count, labels,
-electrical arrangement or exact locations. A different physical layout does not by itself require UI/core changes:
+electrical arrangement or exact locations. The stock-image analysis (section 2.3) narrows the shape: a 12-key digit
+pad, double PTT, and a key lock that treats the keypad and the side/top keys as two groups; keys reach the stock MMI
+as plain integers, so once the debug UART is up, pressing each key yields the number-to-key table directly. A
+different physical layout does not by itself require UI/core changes:
 `hal_input_t.scan()` reports board-specific physical key bits, and `board.keymap` maps those bits to logical actions.
 The existing input engine handles debounce, short/long presses, repeats and raw PTT edges; the UI acts on logical
 actions, not key coordinates. See [Adding a Radio](../dev/adding-a-radio.md) "The key map" and [UI](ui.md) 3.
@@ -241,10 +272,12 @@ unless a real usability requirement justifies them: they add ambiguity to PTT, k
 
 ### 3.2 Display identification and bring-up plan
 
-The reported `ZYE018QQ22-S` flex marking, landscape orientation, and nearby `SLM680G` marking do not identify the
-display controller or its bus. The `SLM680G` package could be part of the panel or its power circuitry; do not assume
-it is the LCD controller without a datasheet or trace evidence. Identify the controller and electrical interface
-before choosing a driver or sending initialization commands.
+The reported `ZYE018QQ22-S` flex marking, the landscape mounting, and the nearby `SLM680G` marking do not identify
+the display controller or its bus. The stock-image analysis (section 2.3) narrows the electrical side but not the
+controller: a color TFT driven as RGB565, native portrait 128×160 (inferred, 40,960-byte frame buffer), bitmap-font
+text with no user backlight control. The `SLM680G` package could be part of the panel or its power circuitry; do not
+assume it is the LCD controller without a datasheet or trace evidence. Identify the controller and electrical
+interface before choosing a driver or sending initialization commands.
 
 | Step | Evidence / test | Decision |
 |---|---|---|
@@ -308,8 +341,8 @@ image feature-complete.
 | Exact model and revision | Radio label, manufacturer, FCC ID or equivalent filing, hardware revision, and the intended supported variant |
 | MCU / SoC and DMR modem | Record a clear HR_C7000 package marking; identify the exact variant, clocks and memory map from public documentation and non-destructive measurements |
 | RF chain | Confirm the FD6818 variant; identify synthesizer, IF and PA parts; establish exact bands, power and receive/transmit paths from public documents or measurements |
-| Display and controls | Identify the `SLM680G` function and panel/controller; establish dimensions, bus and pinout; map numeric/function keys, LEDs, power switch and battery sensing |
-| Memory and calibration | Confirm both SPI flash part markings and capacities, identify program/data roles, record lengths/hashes for the reported full-chip backups, then establish memory protection, actual bus clock, erase geometry and calibration regions |
+| Display and controls | Identify the `SLM680G` function and panel/controller; measure the pixel geometry and mounting orientation (the stock-image analysis puts it at RGB565, 128×160 portrait-native, inferred); map numeric/function keys, LEDs, power switch and battery sensing. The stock build reports key values as integers on its debug output (section 2.3), which gives the number-to-key table once the UART is up |
+| Memory and calibration | Confirm both SPI flash part markings and capacities, identify program/data roles (the stock image's resources point at a second bank, section 2.3 — consistent with the 16 MiB chip hosting fonts and icons), record lengths/hashes for the reported full-chip backups, then establish memory protection, actual bus clock, erase geometry and calibration regions |
 | Boot and recovery | Confirm the SK1 + PTT1 + PTT2 update entry, K-head loader protocol with a read-only probe, DM-32-compatible interface/pinout and baud; validate factory restore from the backups and establish image format, application load address, erase range and recovery route |
 | Safe first boot | Map reset/power-latch and FD6818/PA control wiring, then prove `board_rf_safe()` can keep RF transmit disabled before initialization and through fault/reset paths |
 | GPS option | Check whether the unpopulated module location has connected power, UART, antenna path and suitable pads; do not enable GPS based on the footprint alone |
@@ -343,7 +376,9 @@ a verified recovery route and make complete, non-destructive backups of relevant
 
 ## 6. Clean-room boundary
 
-This note records file identity and feasibility questions; it does not reproduce vendor code, function structure,
-disassembly, comments, menus, or proprietary tables. Hardware facts for a future implementation must come from
-measurements, public datasheets, manuals, and standards, following [CLEANROOM.md](../CLEANROOM.md). Do not add the
-stock image or codec to Git or share them in a report or pull request.
+This page records hardware facts, not vendor code. Section 2.3's facts come from the owner's static inspection of a
+stock image — strings, tables and byte patterns — and are kept to hardware facts: addresses, formats, geometry and
+behavior. The image and the analysis stay outside the repository; no menu text, string table, font data or key
+mapping from the image is reproduced here, and no implementation derives from the image's structure. Hardware facts
+for the implementation itself must still come from measurements, public datasheets, manuals, and standards, following
+[CLEANROOM.md](../CLEANROOM.md). Do not add the stock image or codec to Git or share them in a report or pull request.

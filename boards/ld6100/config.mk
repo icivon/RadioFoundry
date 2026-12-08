@@ -3,9 +3,9 @@
 # LD6100 feature defaults (config/features.mk lists them all). Compile-only bring-up skeleton
 # (docs/spec/hardware-ld6100.md 4): the display controller, the keypad wiring, the RF profile, the flash roles and the
 # calibration are not measured yet, so the image builds but must not be flashed. The bring-up display is a 128x64 mono
-# placeholder like the RT10's (display_ld6100.c), the key scan finds no keys, and the radio stub refuses to tune or
-# transmit. What the hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably
-# lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
+# placeholder (display_ld6100.c), the key scan finds no keys, and the radio stub refuses to tune or transmit. What the
+# hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably lacks is in
+# BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
 # No codec source is known for this radio yet (docs/spec/hardware-ld6100.md 2): no codec can be merged, so DMR voice
 # has nowhere to come from. The maximal build (tools/ci.sh) still builds DMR with the platform's modem glue for the
 # compile check
@@ -16,7 +16,9 @@ BOARD_REQUIRED := FM
 CONFIG_NET_USRP ?= n
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
-# The bring-up image draws on the 128x64 mono placeholder, not the radio's color panel
+# The bring-up image draws on the 128x64 mono placeholder, not the radio's panel: a color TFT driven RGB565,
+# 128x160 portrait-native per the owner's stock-image analysis (hardware-ld6100.md 2.3), whose controller is
+# unidentified, so no color driver exists yet
 CONFIG_FONT_XL ?= n
 CONFIG_UI_COLOR ?= n
 CONFIG_FONT_AA ?= n
@@ -40,6 +42,11 @@ CONFIG_AM_RX ?= n
 CONFIG_VFO ?= n
 CONFIG_DUAL_WATCH ?= n
 CONFIG_DTMF ?= n
+# Listed in BOARD_NOT_WRITTEN below, each with its reason: a switch in either list must be off by default
+# (tools/boards.py, listed_off_problems)
+CONFIG_RX_EXT ?= n
+CONFIG_REF_TRIM ?= n
+CONFIG_APRS_RX ?= n
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off. USB and
 # USB_NETWORK are in the platform's list
@@ -53,11 +60,11 @@ BOARD_NOT_WRITTEN += FONT_AA	# the placeholder panel is mono (above)
 BOARD_NOT_WRITTEN += UI_COLOR	# the display controller isn't identified, so no color display driver yet (docs/spec/hardware-ld6100.md 3.2)
 BOARD_NOT_WRITTEN += LANG_ES	# the display isn't brought up; the translated screens are reviewed on the real panel
 BOARD_NOT_WRITTEN += LANG_IT	# the display isn't brought up (above)
-BOARD_NOT_WRITTEN += LANG_ZH	# the display isn't brought up (above); the placeholder has no room for a 16 px line
+BOARD_NOT_WRITTEN += LANG_ZH	# the placeholder is a 128x64 layout, too short for the 16 px line a CJK glyph needs (docs/spec/ui.md 2)
 BOARD_NOT_WRITTEN += LANG_DEFAULT_ES	# needs LANG_ES
 BOARD_NOT_WRITTEN += LANG_DEFAULT_IT	# needs LANG_IT
 BOARD_NOT_WRITTEN += LANG_DEFAULT_ZH	# needs LANG_ZH
-BOARD_NOT_WRITTEN += BACKLIGHT_TEST	# the backlight wiring isn't measured
+BOARD_NOT_WRITTEN += BACKLIGHT_TEST	# the backlight wiring isn't measured; the stock build has no backlight control (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += UI_SETTINGS	# no key map yet: the key wiring isn't measured (docs/spec/hardware-ld6100.md 3.1)
 BOARD_NOT_WRITTEN += CHANNEL_LIST	# no key map yet (above)
 BOARD_NOT_WRITTEN += CHANNEL_EDIT	# no key map yet (above)
@@ -69,11 +76,11 @@ BOARD_NOT_WRITTEN += ZONE_SHARE	# no key map yet (above): an offered zone can't 
 BOARD_NOT_WRITTEN += DIAG	# no key map yet (above): the diagnostics page is a screen
 BOARD_NOT_WRITTEN += CRASH_SCREEN	# no key map yet (above); the debug link reads the crash log
 BOARD_NOT_WRITTEN += CRASH_REPORT	# sent from the crash log's screen
-BOARD_NOT_WRITTEN += VFO	# no key map yet (above): no digits to type a frequency
+BOARD_NOT_WRITTEN += VFO	# no key map yet (above): no digits to type a frequency; the stock build has a 12-key digit pad (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += VFO_FM	# the VFO (above)
 BOARD_NOT_WRITTEN += VFO_DMR	# the VFO (above)
 BOARD_NOT_WRITTEN += DUAL_WATCH	# no key map yet (above): channel B can't be picked
-BOARD_NOT_WRITTEN += DTMF	# no key map yet (above): no digits to dial
+BOARD_NOT_WRITTEN += DTMF	# no key map yet (above): the 12-key digit pad is unmeasured (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += AM_RX	# the FD6818's AM receive path is untested on this radio
 BOARD_NOT_WRITTEN += RX_EXT	# the FD6818 band table isn't verified on this radio
 BOARD_NOT_WRITTEN += REF_TRIM	# the reference trim isn't measured (no hal_radio_t.ref_trim hook yet)

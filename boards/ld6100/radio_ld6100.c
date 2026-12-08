@@ -3,7 +3,8 @@
 // Compile-only bring-up radio (docs/spec/hardware-ld6100.md 3): the RF chain is an FD6818 per the owner's teardown,
 // but its variant, bus, wiring and register profile are unmeasured, so nothing is driven — the stub never tunes,
 // never keys, and reports an empty channel. The core's tx = false band table (board.c) is what keeps the transmitter
-// off
+// off. The packages beside the RF chain (a possible broadcast receiver, an amplifier) are unidentified too
+// (docs/spec/hardware-ld6100.md 1, 3), so no audio route is set up either
 #include "ld6100.h"
 
 static void init(void)

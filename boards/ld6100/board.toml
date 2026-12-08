@@ -25,8 +25,12 @@ hardware = "docs/spec/hardware-ld6100.md"
 [hardware]
 bands = "136-174 / 400-480 MHz (owner-reported, unverified)"
 power = "unknown"
-display = "color, landscape; the controller is unidentified"
-# the bring-up placeholder class (board.mk's frame buffer), not the radio's panel
+# the stock build drives it as RGB565, 128x160 portrait-native, mounted landscape (docs/spec/hardware-ld6100.md 2.3);
+# the controller and the measured geometry are still open (the bring-up plan is hardware-ld6100.md 3.2)
+display = "1.77\" color TFT, 128x160 portrait-native, RGB565, mounted landscape; the controller is unidentified"
+# the bring-up placeholder class (board.mk's frame buffer), not the radio's panel: the UI simulator renders only the
+# classes in tests/host/sim/ui_sim.c, and none is the panel's geometry yet. It becomes the measured class once the
+# controller and the orientation are measured
 gallery = "128x64"
 clock = { rtc = "unknown", note = "nothing is known of the radio's clock yet (docs/spec/hardware-ld6100.md)" }
 # no source says yet whether the radio has these parts (docs/build-config.md, "Unsupported, not written, unconfirmed")
@@ -36,8 +40,9 @@ unconfirmed = { VIBRATE = "no source says whether the radio has a vibration moto
 level = "bring-up"
 summary = """\
 Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, \
-but nothing is verified on the radio yet — the display, the keys, the RF chain, the flash roles and the memory map \
-are unmeasured; the hardware page has the state. Do not flash it."""
+but nothing is verified on the radio yet — the display's controller, the keypad wiring, the RF chain, the flash roles \
+and the memory map are unmeasured; the hardware page has the state, including what the owner's static analysis of the \
+stock build established about the panel and the keys. Do not flash it."""
 release = "testing"
 
 # The owner reports the factory update mode and that the factory process restores the original firmware; the loader

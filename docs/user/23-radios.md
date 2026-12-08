@@ -756,10 +756,12 @@ A programming cable can hold the line low by itself. Then the flash starts whene
 
 ## LD6100
 
-A UHF/VHF handheld reported by its owner, in bring-up. Nothing on the radio is verified yet: the display's
-controller, the keypad wiring, the RF profile, the flash roles and the memory map are unmeasured, so the LD6100 build
-is a compile-only skeleton — it builds with the host link and the debug link, drives no hardware, and finds no keys.
-No image may be written to the radio, and no tool can: the radio has no flash-stub profile yet
+A UHF/VHF handheld reported by its owner, in bring-up. Nothing on the radio is verified yet: the display's controller,
+the keypad wiring, the RF profile, the flash roles and the memory map are unmeasured, so the LD6100 build is a
+compile-only skeleton — it builds with the host link and the debug link, drives no hardware, and finds no keys. The
+owner's analysis of a stock build shows a 1.77″ color panel (128×160, mounted landscape) and a 12-key digit pad with
+function keys and a double PTT, which the port still has no driver or key map for. No image may be written to the
+radio, and no tool can: the radio has no flash-stub profile yet
 ([hardware and bring-up state](../spec/hardware-ld6100.md)).
 
 ## TYT MD-9600

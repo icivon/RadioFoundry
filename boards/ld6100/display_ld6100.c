@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Compile-only bring-up display (docs/spec/hardware-ld6100.md 3.2): the radio's panel is color landscape but its
-// controller is unidentified, so nothing is driven. Like the RT10's, the core draws its screens into a 128x64 1 bpp
-// frame buffer (board.mk), which the debug link's screen capture reads; nothing is shown
+// Compile-only bring-up display (docs/spec/hardware-ld6100.md 3.2): the panel is a color TFT driven RGB565,
+// 128x160 portrait-native (hardware-ld6100.md 2.3), but its controller is unidentified, so nothing is driven. The core
+// draws its screens into a 128x64 1 bpp frame buffer (board.mk), which the debug link's screen capture reads; nothing
+// is shown. The panel's own frame buffer at that geometry is 40,960 B, so this placeholder is not a panel class: the
+// width, height and bpp here become the measured geometry (and the frame buffer its size) once the controller is
+// identified
 #include "ld6100.h"
 
 static void init(void)
