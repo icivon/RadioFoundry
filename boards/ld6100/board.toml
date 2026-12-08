@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+# The LD6100's registry entry (tools/boards.py, docs/dev/adding-a-radio.md): everything the tools, CI, the docs and
+# the web site know about this radio. Build facts stay in board.mk and config.mk, the memory layout in
+# boards/ld6100/memory.ld. Compile-only bring-up skeleton: nothing on the radio is verified yet
+# (docs/spec/hardware-ld6100.md); it has no [flash.stub] profile, so no tool can write it
+# (docs/dev/board-registry.md, "[flash.stub]").
+
+id = "ld6100"
+name = "LD6100"
+maker = "unknown"
+model = "LD6100"
+also = []
+kind = "handheld"
+# where the radio appears in the site's lists (the lowest: the home page's radio)
+order = 21
+# the sixth character of the APRS tocall, APRDF6 (docs/spec/aprs.md 4.2): one per radio, never reused
+aprs_tocall = "6"
+debuglink_aliases = []
+
+[docs]
+hardware = "docs/spec/hardware-ld6100.md"
+
+# One-line summaries for the site and the generated tables; the facts are in docs.hardware
+[hardware]
+bands = "136-174 / 400-480 MHz (owner-reported, unverified)"
+power = "unknown"
+display = "color, landscape; the controller is unidentified"
+# the bring-up placeholder class (board.mk's frame buffer), not the radio's panel
+gallery = "128x64"
+clock = { rtc = "unknown", note = "nothing is known of the radio's clock yet (docs/spec/hardware-ld6100.md)" }
+# no source says yet whether the radio has these parts (docs/build-config.md, "Unsupported, not written, unconfirmed")
+unconfirmed = { VIBRATE = "no source says whether the radio has a vibration motor (docs/spec/hardware-ld6100.md)", BCAST_FM = "the 5802N package may be an RDA5802N broadcast receiver; its identity, bus and audio route are unconfirmed (docs/spec/hardware-ld6100.md 3)" }
+
+[status]
+level = "bring-up"
+summary = """\
+Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, \
+but nothing is verified on the radio yet — the display, the keys, the RF chain, the flash roles and the memory map \
+are unmeasured; the hardware page has the state. Do not flash it."""
+release = "testing"
+
+# The owner reports the factory update mode and that the factory process restores the original firmware; the loader
+# protocol and a verified restore are not established yet (docs/spec/hardware-ld6100.md 2.2), so nothing may write
+# the radio. No [flash.stub] profile: the web flasher and the stub tools have no way in
+[flash]
+family = "serial-iap"
+keep_codec = false
+stock_versions = []
+backup = { stock = "full", rfoundry = "full", spi_size = 0x1000000 }
+notice = "Nothing on this radio is verified yet (docs/spec/hardware-ld6100.md): do not write any image to it."
+
+[flash.bootloader]
+steps = [
+	"Not established yet. The owner reports the factory update mode is entered by holding SK1 and both PTT keys while powering on with the CH340 programming cable, but the loader protocol and a verified restore route are not confirmed (docs/spec/hardware-ld6100.md 2.2).",
+]
+
+# The codec slot comes from boards/ld6100/memory.ld (__codec_*), a placeholder layout. No codec source for this radio
+# is identified yet (docs/spec/hardware-ld6100.md 2)
+[codec]
+tool = "hrc7000_codec"
+profile = "ld6100-unverified"
+sources = ["not known yet: no codec source for this radio is identified (docs/spec/hardware-ld6100.md 2)"]
+
+# How the site draws the radio
+[frame]
+shape = "handheld-tall"
+body = "#22252a"
+accent = "#7aa5c4"
+lens = [24, 34]

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// LD6100: board descriptor. Compile-only bring-up skeleton (docs/spec/hardware-ld6100.md 4): no pin of this radio is
+// measured yet, so every interface here is a placeholder that drives no hardware — the display is the RT10's headless
+// 128x64 mono one, the key scan finds no keys, the radio refuses to tune or transmit, and the flash offers nothing.
+// The transmit bands carry tx = false, so the core refuses to transmit even if the stub one day could: the first
+// image on the radio must have RF transmit disabled (docs/spec/hardware-ld6100.md 4.3)
+#include "board.h"
+#include "config.h"
+#include "ld6100.h"
+#include "platform.h"
+#include "hrc_afsk.h"
+
+// Owner-reported UHF/VHF handheld (docs/spec/hardware-ld6100.md); receive only, unverified
+static const band_t bands[] = {
+	{ 136000000, 174000000, false },
+	{ 400000000, 480000000, false },
+};
+
+// Placeholder labels: the radio's power levels are unknown
+static const char *const power_names[] = { "L", "H" };
+
+const board_t board = {
+	.name = "LD6100",
+	.caps = CONFIG_DMR ? CAP_DMR | CAP_BEEP_NOT_ON_AIR : 0,
+	.bands = bands,
+	.band_count = sizeof(bands) / sizeof(bands[0]),
+	.power_count = sizeof(power_names) / sizeof(power_names[0]),
+	.power_names = power_names,
+	.power_default = 0,
+	.display = &ld6100_display,
+	.input = &ld6100_input,
+	.keymap = NULL,			// the key wiring isn't measured: no key is ever pressed
+	.keymap_len = 0,
+	.radio = &ld6100_radio,
+	.power = &ld6100_power,
+	.flash = &ld6100_flash,
+#if CONFIG_DMR
+	.dmr = &hrc_dmr,
+	.audio = &hrc_audio_pcm,
+	.vocoder = &hrc_vocoder,
+#if CONFIG_AIR
+	.air = &hrc_air,		// the physical layer and the receive copy (modem-hrc7000.md 10)
+	.baseband = &hrc_baseband,
+#endif
+#endif
+#if CONFIG_APRS_AFSK
+	.afsk = &hrc_afsk,		// through the HR_C7000, as on the other FD6818 radios
+#endif
+#if CONFIG_HOSTLINK
+	.host_port = &hrc_host_uart_stream,	// the programming cable's UART0, as the DM-32's (unverified)
+#endif
+	.system = &hrc_system,
+	.battery_low_mv = 0,		// the battery sensing isn't measured: no warnings yet
+	.battery_critical_mv = 0,
+};
+
+// Transmitter off from any context (board.h, docs/spec/crash-log.md 8). No TX control pin of this radio is measured
+// yet (docs/spec/hardware-ld6100.md 4.3), so there is nothing to drive: the core's tx = false band table is what
+// keeps the transmitter off. RAM code, register writes only; each pin arrives here the way the DM-32's
+// board_rf_safe does, as its wiring is measured
+HRC_RAMFUNC void board_rf_safe(void)
+{
+}
+
+// The IO mux the IAP loader leaves stands (hardware-ld6100.md 4.1: the reset defaults are not measured either)
+void board_early_init(void)
+{
+}
+
+// Drivers that sleep: none yet
+void board_init(void)
+{
+}
