@@ -54,6 +54,7 @@ on the radio`, any of the three. The README marks each ◐ until the board merge
 | AnyTone AT-D890UV, BTECH DA-7X2 / DA-7X2 PRO, BridgeCom Maverick / Maverick Pro | ? | ? | ? | ? | ? | yes | USB-C | In progress, #700. DA-7X2 (#639) and Maverick (#871) are the same radio |
 | AnyTone AT-D168UV / AT-D168UV PRO, Radioddity GD-168 / GD-168 PRO | ? | ? | ? | 1.77" color TFT | ? | none | USB-C | In progress, #439. GD-168 (#743) is the same radio |
 | Retevis RT10 (902-928 MHz) | HR_C7000 SoC (board photos) | HR_C7000 | FD6818, on a two-wire bus | none | 2 MB SPI NOR data flash, 2 MB program flash | none | the SoC's boot ROM over the UART cable | Supported ([hardware-rt10.md](hardware-rt10.md)) |
+| LD6100 | HR_C7000 SoC, C-SKY CK803S (board marking) | HR_C7000 (board marking) | FD6818 (board marking) | color, landscape, controller ? | 25Q128FV 16 MB + 25Q16 2 MB SPI NOR (board markings; roles unverified) | no, the footprint is unpopulated | vendor IAP loader over the cable, app at 0x0300C000 (IAPTool profile) | Bring-up ([hardware-ld6100.md](hardware-ld6100.md)) |
 
 ## Per-radio notes
 

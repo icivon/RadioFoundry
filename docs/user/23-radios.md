@@ -17,6 +17,7 @@ and what has been checked on it.
 | [TYT MD-UV380](#tyt-md-uv380) | TYT MD-UV390, Retevis RT3S, TYT MD-UV390 Plus 10 W | Built on the UV380 family code, with the MD-UV380's keys, display, power tables and GPS. Run on radios by community testers. |
 | [TYT MD-9600](#tyt-md-9600) | Retevis RT90 | One image serves every board revision. On a V1-V3 radio, FM and DMR on both bands, DMR voice and data, text messages, roaming, scan, dual watch, APRS, the hotspot, each split duplex half and the USB network services work on air, with every power level checked on a wattmeter on both bands. V4A/V5 boards are detected; on older boards the radio asks for the revision once. Open: V4 boards have not run on a radio, one V4A/V5 report has DMR transmit dropping out (#750), and SFR loses inbound voice frames. |
 | [Retevis RT10](#retevis-rt10) |  | Boots from the boot ROM with the host link, stub entry, the watchdog and the crash log. FM receive with CTCSS/DCS decode, FM transmit, DMR transmit and receive with the radio's own codec, P25 (conventional, and trunked transmit) and NXDN at 4800 bit/s on stored channels, and APRS transmit work on the radio. |
+| [LD6100](#ld6100) |  | Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, but nothing is verified on the radio yet — the display, the keys, the RF chain, the flash roles and the memory map are unmeasured; the hardware page has the state. Do not flash it. |
 <!-- end generated -->
 
 [Planned radios](#planned-radios) lists the radios that aren't built yet.
@@ -752,6 +753,14 @@ A programming cable can hold the line low by itself. Then the flash starts whene
 - GPS. The radio has no receiver, so DMR position reports and LRRP location replies are off by default in the RT10
   build.
 - The battery scale.
+
+## LD6100
+
+A UHF/VHF handheld reported by its owner, in bring-up. Nothing on the radio is verified yet: the display's
+controller, the keypad wiring, the RF profile, the flash roles and the memory map are unmeasured, so the LD6100 build
+is a compile-only skeleton — it builds with the host link and the debug link, drives no hardware, and finds no keys.
+No image may be written to the radio, and no tool can: the radio has no flash-stub profile yet
+([hardware and bring-up state](../spec/hardware-ld6100.md)).
 
 ## TYT MD-9600
 

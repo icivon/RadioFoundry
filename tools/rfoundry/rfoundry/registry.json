@@ -571,6 +571,95 @@
    "build_options": [],
    "cps_radio_types": []
   },
+  "ld6100": {
+   "id": "ld6100",
+   "name": "LD6100",
+   "model": "LD6100",
+   "part_of": null,
+   "platform": "hrc7000",
+   "platform_stubs": [],
+   "family": "serial-iap",
+   "link": "serial-cable",
+   "release": "testing",
+   "debuglink_names": [
+    "LD6100",
+    "ld6100"
+   ],
+   "rom_base": 50331648,
+   "app_base": 50380800,
+   "flash_end": 51380224,
+   "app_region": [
+    50380800,
+    51281920
+   ],
+   "sectors": [
+    [
+     0,
+     50380800,
+     901120
+    ],
+    [
+     1,
+     51281920,
+     98304
+    ]
+   ],
+   "protected": [
+    [
+     50331648,
+     50380800
+    ]
+   ],
+   "protect": [],
+   "keep_codec_supported": false,
+   "first_stage": null,
+   "codec_tool": "hrc7000_codec",
+   "codec_stock": [],
+   "codec": {
+    "id": "ld6100-unverified",
+    "windows": [
+     [
+      51281920,
+      98304
+     ]
+    ],
+    "installed": [],
+    "sources": [
+     "not known yet: no codec source for this radio is identified (docs/spec/hardware-ld6100.md 2)"
+    ]
+   },
+   "codec_code": 51281920,
+   "codec_slot": [
+    51281920,
+    51380224
+   ],
+   "codec_run": [
+    276992,
+    360448
+   ],
+   "codec_tables": [
+    402656840,
+    402669112
+   ],
+   "loader_id": null,
+   "loader_keys": null,
+   "loader_sign": "",
+   "bootloader_steps": [
+    "Not established yet. The owner reports the factory update mode is entered by holding SK1 and both PTT keys while powering on with the CH340 programming cable, but the loader protocol and a verified restore route are not confirmed (docs/spec/hardware-ld6100.md 2.2)."
+   ],
+   "stock_download": null,
+   "key_sha256": null,
+   "key_prefix": null,
+   "dfu_ids": null,
+   "dfu_string1": null,
+   "dfu_product": null,
+   "dfu_layout": null,
+   "original_version": null,
+   "original_backup": null,
+   "stub": null,
+   "build_options": [],
+   "cps_radio_types": []
+  },
   "md380": {
    "id": "md380",
    "name": "TYT MD-380",
