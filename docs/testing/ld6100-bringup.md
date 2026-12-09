@@ -74,8 +74,10 @@ The data flash can be read; nothing on the panel or keypad has been measured.
 1. Settings and codeplug reads in the erased data-flash tail (0x900000–0xE00000): check the foreign-region guard
    against the stock records at 0x20000–0x93FFF and the ID database at 0xA0000–0x8F2FFF.
 2. FM receive, then FM transmit into a dummy load. The FD6818's variant, bus and register profile are unmeasured.
-3. DMR modem and codec receive, then transmit, checked on the SDR bench. No codec source is identified for this
-   radio, so DMR voice cannot work until one is found and merged locally (`CONFIG_DMR ?= n` by default).
+3. DMR modem and codec receive, then transmit, checked on the SDR bench. The codec is located and its local merge route
+   is written ([codec-ld6100.md](../spec/codec-ld6100.md)); put the owner's program flash read in ignored `codecs/`,
+   build with `CONFIG_DMR=y`, and check that VERSION reports `codec=ld6100-2307` before voice tests. `CONFIG_DMR` stays
+   off by default until that path has run on the radio.
 4. The stock codeplug format is not mapped. Writing a native converter needs reads taken before and after single
    changes in the stock menu, compared with `dmrconf decode` of the same codeplug ([CLEANROOM.md](../CLEANROOM.md)).
 5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- ...`; a seed record is not useful

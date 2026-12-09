@@ -65,6 +65,17 @@ flash route until an image has been built and tested.
 | IO mux | Under the boot ROM, `IO_DIPLEX1 = 0xFFEFFE07`, one bit different from the `0xFFFFFE07` value used by another board on this platform. Do not copy another board's `io_init` values. |
 | Keys | A 90 s passive watch of the three GPIO data registers while the owner pressed keys showed no changes. The stub drives no scan lines, so the key matrix still needs a firmware scan or an electrical measurement. |
 
+### 1.4 Codec
+
+| Item | Result |
+|---|---|
+| Code | Program flash `0x030A163C..0x030B415C`, 0x12B20 bytes, run address `0x0001795C`, sha256 `078eac07…5ad35b` |
+| Tables | Program flash `0x0306E970..0x0306F6C0`, 0x2D50 bytes, run address `0x180032E0`, sha256 `e1e43582…8e219e` |
+| Identity | The 2023-07-06 generation of the shared AMBE+2 library, with this radio's literal pools; all 69 table refs and 3 code self-refs were checked, and the table bytes are identical to that generation's |
+| Hosting | Profile `ld6100-2307`, a reviewed-generation codec map, slot at `0x030E8000`, code window at `0x00043A00`, table window `0x180032E0..0x180061B0` |
+
+Facts are in [codec-ld6100.md](../../docs/spec/codec-ld6100.md). No codec bytes were added to the repository; the merge tool carves them from the user's local program flash read into `build/`. No codec-merged image has been built or run.
+
 ## 2. Confirmed open problems
 
 | Problem | Evidence | Effect |
@@ -74,7 +85,7 @@ flash route until an image has been built and tested.
 | Key wiring unmeasured | No GPIO data-register changes under the stub | `keymap = NULL`, only `KEY_PTT` is named, and no key is ever pressed in firmware. |
 | Power latch and PA pins unmeasured | No board-level hardware measurement yet | `board_rf_safe()` is empty. Safety comes from `tx = false` bands and the core's `TXDENY_BAND`, not from hardware PA control. |
 | RF chain unmeasured | FD6818 variant, bus and registers unknown | Radio refuses to tune or transmit. No RF test is allowed until the chain is mapped and the test run passes `--allow-rf`. |
-| Codec location unknown | No verified codec interface or image region | DMR voice has no source. `CONFIG_DMR` is off. |
+| Codec not run yet | Code and tables are located and mapped from the stock dump, but no merged image has been built or flashed | DMR voice support is written but untested; `CONFIG_DMR` stays off until the build and bench path are verified. |
 | Flash write path untested | Probe and read are verified; write and erase are not | Settings, journal and codeplug areas are planned in the erased tail but have never been stored by RadioFoundry. |
 | Compile/CI not run locally | `make`, `csky-elf-gcc`, `gcc` and `clang` are missing | No C change has been compiled. All board code is static-checked only. |
 | Generated data is provisional | `registry.json` was edited statically | It must be regenerated with the real generator before it is trusted. |
@@ -177,7 +188,7 @@ injection is allowed without it. The safe order is:
    firmware scan that does not drive output pins. Record each key's GPIO bit before filling `keymap`.
 3. **Power latch and PA pins.** Identify the latch and PA control electrically. Keep `board_rf_safe()` empty and
    `tx = false` until the pins are known.
-4. **FD6818 and codec.** Identify the variant, bus and codec interface. Do not use or commit vendor codec material.
+4. **FD6818 and voice path.** Identify the FD6818 variant and bus. The codec is located; build a merged image from the owner's local program flash read, check VERSION reports `ld6100-2307`, then bench-test voice. Do not use or commit vendor codec material.
 5. **IAP protocol.** Only if the owner explicitly authorizes a real vendor write session and confirms the backup and
    restore route: capture the serial port and USB traffic started before the tool opens the port. Do not probe with
    unknown bytes. Do not treat the factory tool as a read route.

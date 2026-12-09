@@ -27,10 +27,11 @@ and the release images never contain it. Each radio uses the codec from its own 
    | MD-9600 | TYT `MD9600-CSV-V06.09.bin` (V1-V3 boards) | `79a561eda2f5843334ea5974f5de511b6e172a1643f9163806d54a94404f0f09` |
    | MD-9600 | TYT `MD9600-CSV(V4)-V16.45.bin` (V4 boards) | `de368437de05307d3e217f049bb5e30b1a8ec201e50b8e81aa5c506089c53532` |
    | MD-9600 | Any other TYT MD-9600 or Retevis RT90 original firmware file (versions 03.28 to 26.57, V5 radios' 26.xx files included, in the CSV, CSV-GPS, REC and GPS-REC variants) | The hashes are in [docs/spec/codec-md9600.md](../docs/spec/codec-md9600.md#stock-files) |
-   | DM-1801 Pro | A 1 MB program flash read of the radio running its stock firmware (`stub/stubtool.py --progmem`) | Any file whose codec code window hashes to `8f7641b6…` (`tools/hrc7000_codec.py`) |
+| DM-1801 Pro | A 1 MB program flash read of the radio running its stock firmware (`stub/stubtool.py --progmem`) | Any file whose codec code window hashes to `8f7641b6…` (`tools/hrc7000_codec.py`) |
+| LD6100 | A program flash read of the radio running its stock firmware | Any file whose codec code window hashes to `078eac07…` (`tools/hrc7000_codec.py`, [codec-ld6100.md](../docs/spec/codec-ld6100.md)) |
 
-   The DM-1801 Pro has no published update file, so the codec comes from the radio's own flash. Read it **before** the
-   first RadioFoundry install: RadioFoundry overwrites the stock firmware, and the codec with it.
+The DM-1801 Pro and LD6100 have no published update file used here, so the codec comes from the radio's own flash. Read
+it **before** the first RadioFoundry install: RadioFoundry overwrites the stock firmware, and the codec with it.
 
 2. Build as usual:
 

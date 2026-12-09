@@ -138,9 +138,10 @@ The erase geometry is partly known: both parts report 4 KiB sector erase in SFDP
 time, and neither chip's status register blocks writes now. Page size, the erase timing, and whether the stock
 firmware sets protection before handing over are still open.
 
-The board's linker placeholder (`boards/ld6100/memory.ld`) still ends its codec slot at 0x0310_0000, half of the
-measured 2 MiB, because that slot was copied from the DM-32's 1 MiB layout; `board.mk` already carries the measured 2 MiB
-XIP size. The slot boundary follows the codec placement, which is still unknown.
+The board's linker still ends RadioFoundry's codec slot at 0x0310_0000, half of the measured 2 MiB; `board.mk` carries
+the measured 2 MiB XIP size. The stock codec's own placement is now measured in
+[codec-ld6100.md](codec-ld6100.md): code at 0x030A_163C and tables at 0x0306_E970, both in program flash. The slot
+boundary is a RadioFoundry hosting choice, not the stock codec's address.
 
 ## 2. Firmware file examined
 
@@ -175,13 +176,13 @@ same image size.
 
 **Progress assessment:** the owner's teardown identifies HR_C7000 and FD6818, while the firmware prefix agrees with an
 existing HR_C7000 image signature. The C7000 platform is therefore the primary implementation target. Both flash parts
-and their roles are now measured (section 1.3); the codec's location and the calibration ranges are not.
+and their roles are measured (section 1.3), and the codec's code and tables were located in the read-only program flash
+dump by signature and hashes ([codec-ld6100.md](codec-ld6100.md)). The calibration ranges are still not.
 
-The firmware inspection alone is insufficient to establish the memory map, bootloader, codec location, or peripheral
-wiring. The HR_C7000 and FD6818 identification above comes from the owner's teardown, not from claims about the
-firmware's internals. No disassembly, code reconstruction, codec extraction, or implementation based on this file's
-internals was performed; the owner's separate static analysis of another build is recorded in section 2.3, kept to
-hardware facts. The hash identifies this particular local file; it does not prove its origin or authenticity.
+The vendor update file above was not used to locate the codec; its hash identifies that local file but does not prove
+its origin or authenticity. The codec work used the radio's own program flash read, signature comparison, reference
+maps and hashes. No disassembly or code reconstruction was performed, and no codec bytes or stock image entered the
+repository. The owner's separate static analysis of another build is recorded in section 2.3, kept to hardware facts.
 
 The file is ignored by `codecs/.gitignore` and is not tracked. Keep the vendor image, any radio readout, extracted
 codec, and merged image local; do not commit or publish them.
@@ -305,7 +306,7 @@ support in `platform/`. The core should remain radio-independent. See
 
 | If verified on the LD6100 | Likely reuse | Still to verify or implement |
 |---|---|---|
-| HR_C7000 / C-SKY CK803S SoC and modem (owner-reported teardown) | `platform/hrc7000`, `drivers/modem/hrc7000`, and compatible shared drivers | Exact SoC variant and memory; FD6818 bus and exact variant; pin map; display/input/audio; boot path; calibration and codec hosting |
+| HR_C7000 / C-SKY CK803S SoC and modem (owner-reported teardown) | `platform/hrc7000`, `drivers/modem/hrc7000`, and compatible shared drivers | Exact SoC variant and memory; FD6818 bus and exact variant; pin map; display/input/audio; boot path; calibration; on-radio codec-hosting test |
 | A different SoC, modem, or incompatible peripheral set | Generic core and any individually compatible drivers | New platform and/or drivers; scope cannot be estimated until the chips and interfaces are identified |
 
 The repository has FD6818 driver code under `drivers/rf/fd6818/`, including variants and setup profiles used by other
@@ -410,9 +411,10 @@ Before attempting the first on-radio boot, close the following gates:
    and separate, and remember the data flash holds third-party contact data. Still open: a tested **restore**, from
    either dump, that returns the radio to stock operation after a write.
 2. **Boot and memory map:** the executable flash is now known — the 2 MiB program flash, XIP at 0x0300_0000, flag sector
-   at 0, entry `0x0300_1000`, application at 0x0300_C000 (section 1.3). Still open: whether the 36 KiB block at 0x1000
-   is a first stage for the application or a second image, the erase geometry, the codec location and the calibration
-   regions. The dump is not a write input until the format and the erase behavior are established.
+   at 0, entry `0x0300_1000`, application at 0x0300_C000 (section 1.3), and the stock codec's code and tables
+   ([codec-ld6100.md](codec-ld6100.md)). Still open: whether the 36 KiB block at 0x1000 is a first stage for the
+   application or a second image, the erase geometry, and the calibration regions. The dump is not a write input until
+   the format and the erase behavior are established.
 3. **Power-on safe state and RF inhibit:** map the reset/power-latch behavior and the FD6818/PA control pins. Implement
    `board_rf_safe()` so it leaves the transmitter disabled before normal initialization and in fault/reset paths. The
    first test image must have RF transmit disabled; if that state cannot be guaranteed from the measured wiring, do
@@ -440,7 +442,7 @@ image feature-complete.
 | Boot and recovery | Done: SK1 + PTT1 + PTT2 at power-on reaches the factory update mode (black screen, red LED), UART0 runs at 115200 8N1 on the K-head cable, the boot ROM's `02 24 00 03` greeting is seen at every normal power-on, factory backup and restore work, and the boot ROM takes the project's stub, which reads both chips (sections 1.2, 1.3). Open: whether the update-mode loader announces itself (`IAPReady` as the DB25-D's does, [hardware-db25d.md](hardware-db25d.md) 7) and which protocol it speaks — the supplied tool writes and cannot read, so this needs a passive capture of a tool-driven write session (section 2.2); the image format and erase range; and whether the stub route can write, or only read |
 | Safe first boot | Map reset/power-latch and FD6818/PA control wiring, then prove `board_rf_safe()` can keep RF transmit disabled before initialization and through fault/reset paths |
 | GPS option | Check whether the unpopulated module location has connected power, UART, antenna path and suitable pads; do not enable GPS based on the footprint alone |
-| Audio and codec | Audio routing and the project's supported local codec-hosting path, established without committing or sharing codec data |
+| Audio and codec | Audio routing. The local codec is located and its hosting is written ([codec-ld6100.md](codec-ld6100.md)); no codec bytes were committed or shared. Still open: build the merged image and verify voice on the radio |
 | Operating behavior | Owner-authorized measurements on the radio; safe receive tests first and transmit tests only on an appropriate bench setup |
 
 Do not flash the supplied image or attempt a write based on its file size. Before any porting or update experiment, establish
