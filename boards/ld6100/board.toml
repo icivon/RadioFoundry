@@ -2,9 +2,10 @@
 # Copyright (c) 2026 The RadioFoundry Authors
 # The LD6100's registry entry (tools/boards.py, docs/dev/adding-a-radio.md): everything the tools, CI, the docs and
 # the web site know about this radio. Build facts stay in board.mk and config.mk, the memory layout in
-# boards/ld6100/memory.ld. Compile-only bring-up skeleton: nothing on the radio is verified yet
-# (docs/spec/hardware-ld6100.md); it has no [flash.stub] profile, so no tool can write it
-# (docs/dev/board-registry.md, "[flash.stub]").
+# boards/ld6100/memory.ld. Compile-only bring-up skeleton: no RadioFoundry image has run on the radio yet. The
+# programming UART, the boot ROM, its stub route and both flash chips are measured
+# (docs/spec/hardware-ld6100.md 1.2, 1.3); the panel, the keys, the RF chain and the memory map are not. It has no
+# [flash.stub] profile, so no tool can write it (docs/dev/board-registry.md, "[flash.stub]").
 
 id = "ld6100"
 name = "LD6100"
@@ -20,6 +21,7 @@ debuglink_aliases = []
 
 [docs]
 hardware = "docs/spec/hardware-ld6100.md"
+bringup = "docs/testing/ld6100-bringup.md"
 
 # One-line summaries for the site and the generated tables; the facts are in docs.hardware
 [hardware]
@@ -39,25 +41,29 @@ unconfirmed = { VIBRATE = "no source says whether the radio has a vibration moto
 [status]
 level = "bring-up"
 summary = """\
-Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, \
-but nothing is verified on the radio yet — the display's controller, the keypad wiring, the RF chain, the flash roles \
-and the memory map are unmeasured; the hardware page has the state, including what the owner's static analysis of the \
-stock build established about the panel and the keys. Do not flash it."""
+Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, but \
+no RadioFoundry image has run on the radio. Measured: the programming UART (CH340, UART0 at 115200), the factory \
+update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both flash chips (2 MiB of \
+program flash at 0x0300_0000, 16 MiB of data flash). Not measured: the display's controller, the keypad wiring, the RF \
+chain and the memory map. The hardware page has that state, plus what the owner's static analysis of the stock build \
+established about the panel and the keys. Do not flash RadioFoundry to it."""
 release = "testing"
 
-# The owner reports the factory update mode and that the factory process restores the original firmware; the loader
-# protocol and a verified restore are not established yet (docs/spec/hardware-ld6100.md 2.2), so nothing may write
-# the radio. No [flash.stub] profile: the web flasher and the stub tools have no way in
+# The factory update mode and a working factory backup and restore are measured, and the boot ROM's stub route reads
+# both chips (2026-12-09, docs/spec/hardware-ld6100.md 1.2, 1.3); the loader protocol and a writing route are not, so
+# nothing may write the radio yet. serial-iap describes the vendor update mode the radio really has, not a verified
+# RadioFoundry route. No [flash.stub] profile: the stub tools read it but may not write, and the web flasher has no
+# profile at all
 [flash]
 family = "serial-iap"
 keep_codec = false
 stock_versions = []
 backup = { stock = "full", rfoundry = "full", spi_size = 0x1000000 }
-notice = "Nothing on this radio is verified yet (docs/spec/hardware-ld6100.md): do not write any image to it."
+notice = "The factory update mode and its restore are confirmed, and the boot ROM's stub route reads both chips, but nothing verifies a write (docs/spec/hardware-ld6100.md 1.2, 1.3): do not write a RadioFoundry image to it."
 
 [flash.bootloader]
 steps = [
-	"Not established yet. The owner reports the factory update mode is entered by holding SK1 and both PTT keys while powering on with the CH340 programming cable, but the loader protocol and a verified restore route are not confirmed (docs/spec/hardware-ld6100.md 2.2).",
+	"Radio off, the CH340 K-head cable in, hold SK1 and both PTT keys and power on: the screen stays black and the indicator LED turns red, which is the factory update mode (measured 2026-12-09, docs/spec/hardware-ld6100.md 1.2). The loader's own protocol is still unknown: a passive capture at 115200 saw no IAPReady banner, so the page has no verified way to talk to it yet.",
 ]
 
 # The codec slot comes from boards/ld6100/memory.ld (__codec_*), a placeholder layout. No codec source for this radio

@@ -645,7 +645,7 @@
    "loader_keys": null,
    "loader_sign": "",
    "bootloader_steps": [
-    "Not established yet. The owner reports the factory update mode is entered by holding SK1 and both PTT keys while powering on with the CH340 programming cable, but the loader protocol and a verified restore route are not confirmed (docs/spec/hardware-ld6100.md 2.2)."
+    "Radio off, the CH340 K-head cable in, hold SK1 and both PTT keys and power on: the screen stays black and the indicator LED turns red, which is the factory update mode (measured 2026-12-09, docs/spec/hardware-ld6100.md 1.2). The loader's own protocol is still unknown: a passive capture at 115200 saw no IAPReady banner, so the page has no verified way to talk to it yet."
    ],
    "stock_download": null,
    "key_sha256": null,
