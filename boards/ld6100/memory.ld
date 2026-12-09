@@ -7,24 +7,27 @@
  * offset 0xC000, which is 0x0300_C000 — the address the IAPTool profile writes and this board's APP_BASE. Main
  * SRAM answers to 0x0005_7FFF and the system SRAM to 0x1800_7FFF, the platform's documented sizes.
  *
- * PLACEHOLDER: the codec slot and the codec's SRAM windows are copied from the other HR_C7000 radios; the
- * LD6100's codec location is unknown, and 0x0100_0000 (where the stock image's resource pointers point) does not
- * answer in the boot ROM state. The image must not be flashed until the codec and the write path are verified.
+ * CODEC (measured 2026-12-09, docs/spec/codec-ld6100.md): the stock AMBE+2 code is at program flash
+ * 0x030A_163C..0x030B_415C (0x12B20 bytes, run address 0x0001_795C). Its tables are at 0x0306_E970..0x0306_F6C0
+ * (0x2D50 bytes) and run at 0x1800_32E0. The codec slot below is still a placeholder in RadioFoundry's own program
+ * flash; the merge tool carves the stock windows into it on the user's machine. 0x0100_0000 (where the stock image's
+ * resource pointers point) does not answer in the boot ROM state. The image must not be flashed until the write path
+ * is verified.
  *
  * Program flash (XIP): the flag and first block 0x0300_0000..0x0300_C000 (never written), the application from
- * 0x0300_C000 (board.mk APP_BASE), the codec slot 0x030E_8000..0x0310_0000 (placeholder). */
+ * 0x0300_C000 (board.mk APP_BASE), the codec slot 0x030E_8000..0x0310_0000. */
 
 __codec_slot = 0x030E8000;
 __codec_slot_end = 0x03100000;
 /* The codec window (platform/hrc7000/codec_slot.h: the slot's code runs at its start; the size is the largest code
  * among the board's codec maps; tools/boards.py reads these symbols for the codec tools) and the modem SRAM table
- * window. Placeholder values, the other HR_C7000 radios' */
+ * window, reserved for the measured stock table window plus a margin. */
 __codec_run_lo = 0x00043A00;
 __codec_run_hi = 0x00058000;
-__codec_tab_lo = 0x18000E48;
-__codec_tab_hi = 0x18003E38;
-/* RadioFoundry's part of the modem SRAM (common.ld MODEM_BSS: the cold state, RFOUNDRY_COLD_RAM). Placeholder values */
-__modem_bss_lo = 0x18004F90;
+__codec_tab_lo = 0x180032E0;
+__codec_tab_hi = 0x180061B0;
+/* RadioFoundry's part of the modem SRAM (common.ld MODEM_BSS: the cold state, RFOUNDRY_COLD_RAM) */
+__modem_bss_lo = 0x180061B0;
 __modem_bss_hi = 0x18007EF0;
 
 MEMORY

@@ -267,13 +267,27 @@ PROFILES.update({
                     "enc_set": 0x32C, "fec_init": 0x1CD0},
     },
 })
+# LD6100: a 2 MiB program flash read searched in its first 1 MiB. The code is the 2023-07-06 generation's compile with
+# this board's literal pools; the tables are the same bytes 0x222C higher in modem SRAM
+# (docs/spec/codec-ld6100.md). No write route is added here
+PROFILES.update({
+    "078eac07feb08ea2f433b78008e8f05f29389e8a563a63912441f7500b5ad35b": {
+        "name": "LD6100 stock program flash read", "board": "ld6100", "kind": "progmem", "tag": 2307,
+        "size": 0x100000,
+        "code": (0x030A163C, 0x12B20, 0x0001795C),
+        "tables": (0x0306E970, 0x2D50, 0x180032E0),
+        "code_sha256": "078eac07feb08ea2f433b78008e8f05f29389e8a563a63912441f7500b5ad35b",
+        "tables_sha256": "e1e435822471894c437048396f2ea96bea5803acc08446b8f1073714978e219e",
+        "entries": _DB25D_ENTRIES,
+    },
+})
 # CRC-32 of the first 64 bytes of every table window above: a cheap first test when locate() looks for the tables in a
 # program flash dump, before the SHA-256. Not a codec byte, only a fingerprint
 TABLES_HEAD_CRC = 0x11475389
 PROGMEM_SIZE = 0x100000
 # A read of a whole 2 MB program flash (the RT10's backup) is searched in its first 1 MB, as the web flasher does
 # (c7000.js lowPart): every profile's addresses lie there
-PROGMEM_SIZES = {PROGMEM_SIZE} | {b["progmem_size"] for b in BOARDS.values()}
+PROGMEM_SIZES = {PROGMEM_SIZE, 0x200000} | {b["progmem_size"] for b in BOARDS.values()}
 
 EPILOG = """\
 examples:

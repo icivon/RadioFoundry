@@ -66,12 +66,12 @@ steps = [
 	"Radio off, the CH340 K-head cable in, hold SK1 and both PTT keys and power on: the screen stays black and the indicator LED turns red, which is the factory update mode (measured 2026-12-09, docs/spec/hardware-ld6100.md 1.2). The loader's own protocol is still unknown: a passive capture at 115200 saw no IAPReady banner, so the page has no verified way to talk to it yet.",
 ]
 
-# The codec slot comes from boards/ld6100/memory.ld (__codec_*), a placeholder layout. No codec source for this radio
-# is identified yet (docs/spec/hardware-ld6100.md 2)
+# The codec was located in the read-only stock program flash dump (docs/spec/codec-ld6100.md): the same code generation
+# as the 2023-07-06 build, with this board's literal pools, and byte-identical tables moved 0x222C higher in modem SRAM
 [codec]
 tool = "hrc7000_codec"
-profile = "ld6100-unverified"
-sources = ["not known yet: no codec source for this radio is identified (docs/spec/hardware-ld6100.md 2)"]
+profile = "ld6100-2307"
+sources = ["a program flash read of the radio (docs/spec/codec-ld6100.md)"]
 
 # How the site draws the radio
 [frame]

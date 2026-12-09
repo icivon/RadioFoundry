@@ -616,7 +616,7 @@
    "codec_tool": "hrc7000_codec",
    "codec_stock": [],
    "codec": {
-    "id": "ld6100-unverified",
+    "id": "ld6100-2307",
     "windows": [
      [
       51281920,
@@ -625,7 +625,7 @@
     ],
     "installed": [],
     "sources": [
-     "not known yet: no codec source for this radio is identified (docs/spec/hardware-ld6100.md 2)"
+     "a program flash read of the radio (docs/spec/codec-ld6100.md)"
     ]
    },
    "codec_code": 51281920,
@@ -638,8 +638,8 @@
     360448
    ],
    "codec_tables": [
-    402656840,
-    402669112
+    402666208,
+    402678192
    ],
    "loader_id": null,
    "loader_keys": null,
