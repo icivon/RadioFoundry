@@ -17,10 +17,11 @@ Scope and boundaries:
 - The owner reports that `C7000 IAP Tool` can write and erase but has no read-back operation. This was not independently
   tested, and no IAP write session was captured.
 
-The older note `LD6100-固件能力与问题.md` in this folder is a code-review of the compile-only skeleton. This document
+The older note `LD6100-固件能力与问题.md` in the parent `6100` folder is a code-review of the compile-only skeleton.
+This document
 is the measurement and handoff record. Hardware facts are in
-[docs/spec/hardware-ld6100.md](../docs/spec/hardware-ld6100.md); the first-image checklist is in
-[docs/testing/ld6100-bringup.md](../docs/testing/ld6100-bringup.md).
+[docs/spec/hardware-ld6100.md](../../docs/spec/hardware-ld6100.md); the first-image checklist is in
+[docs/testing/ld6100-bringup.md](../../docs/testing/ld6100-bringup.md).
 
 ## 1. Verified facts
 
@@ -61,7 +62,7 @@ flash route until an image has been built and tested.
 | Main SRAM | Readable through the stub to `0x00057FFF`. |
 | System SRAM | Readable through the stub to `0x18007FFF`. |
 | Unmapped windows | Reads at `0x01000000` and `0x02000000` stop the CPU and require a power cycle. Do not repeat those probes. |
-| IO mux | Under the boot ROM, `IO_DIPLEX1 = 0xFFEFFE07`, one bit different from DM-32's `0xFFFFFE07`. Do not copy another board's `io_init` values. |
+| IO mux | Under the boot ROM, `IO_DIPLEX1 = 0xFFEFFE07`, one bit different from the `0xFFFFFE07` value used by another board on this platform. Do not copy another board's `io_init` values. |
 | Keys | A 90 s passive watch of the three GPIO data registers while the owner pressed keys showed no changes. The stub drives no scan lines, so the key matrix still needs a firmware scan or an electrical measurement. |
 
 ## 2. Confirmed open problems
@@ -128,7 +129,7 @@ These files are modified but not committed:
 
 | Check | Failure | Classification |
 |---|---|---|
-| `python tools/boards.py check` | `make print-vars for db25d: [WinError 2]` | Missing `make`, not a board error. An earlier static substitute checked the LD6100 portion with 0 errors. |
+| `python tools/boards.py check` | `make print-vars` fails with Windows `WinError 2` on another board | Missing `make`, not a board error. An earlier static substitute checked the LD6100 portion with 0 errors. |
 | `python tools/boards.py self-test` | `make print-vars for fixture: [WinError 2]` | Missing `make`. |
 | `python -m pytest tools/i18n_test.py -q` | 12 failed, 12 passed; `ValueError: path is on mount 'C:', start on mount 'e:'` | Windows cross-drive temporary directory; unrelated to LD6100. |
 | `python tools/glossary.py --check` | 2 generated pages stale | `docs/glossary.json` has no diff. Pre-existing generated-file state; `--write` was not run. |
@@ -160,7 +161,7 @@ Acceptance rules:
 - Zero warnings in every configuration that `tools/ci.sh` builds.
 - Regenerate the registry with the real generator; do not keep the static edit as the final value.
 - Do not flash the resulting image until the first-image checklist in
-  [docs/testing/ld6100-bringup.md](../docs/testing/ld6100-bringup.md) is reviewed again.
+  [docs/testing/ld6100-bringup.md](../../docs/testing/ld6100-bringup.md) is reviewed again.
 - If a board-level algorithm is added later, add the matching host test. If a RadioFoundry feature runs on the radio,
   add `docs/testing/results/ld6100/` records and HIL coverage.
 
