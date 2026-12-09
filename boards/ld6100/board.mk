@@ -12,9 +12,9 @@ APP_BASE   := 0x0300C000
 # 2 MB program flash assumed (the 25Q16 of the two flash packages; hardware-ld6100.md): the debug link's READ_MEM
 # window over it (platform/hrc7000/mem_window.h). Which chip is the program flash is unverified
 MCU_DEFS   := -DHRC_XIP_FLASH_SIZE=0x200000u
-# Where the flash map (board.c) puts the flash image: built in for the DMR ID database's areas. Placeholder, the
-# board's data flash and its layout are unverified
-MCU_DEFS   += -DCODEPLUG_OPENFW_EEPROM_BASE=0u -DCODEPLUG_OPENFW_FLASH_BASE=0x20000u
+# Where the flash map (flash_ld6100.c) puts the codeplug images, built in for the tools that have no map. Both
+# areas are in the data flash's erased tail; the stock records and ID database stay below the write floor
+MCU_DEFS   += -DCODEPLUG_OPENFW_EEPROM_BASE=0x910000u -DCODEPLUG_OPENFW_FLASH_BASE=0x930000u
 BOARD_DIRS := boards/ld6100 drivers/modem/hrc7000
 # No display driver yet: the panel is a color TFT driven RGB565, 128x160 portrait-native (hardware-ld6100.md 2.3),
 # but its controller is unidentified, so nothing is driven. The core draws into a 128x64 1 bpp placeholder frame

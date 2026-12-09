@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// LD6100: board descriptor. Compile-only bring-up skeleton (docs/spec/hardware-ld6100.md 4): no pin of this radio is
-// measured yet, so every interface here is a placeholder that drives no hardware — the display is a headless 128x64
-// mono frame buffer, the key scan finds no keys, the radio refuses to tune or transmit, and the flash offers nothing.
-// The transmit bands carry tx = false, so the core refuses to transmit even if the stub one day could: the first
-// image on the radio must have RF transmit disabled, and board_rf_safe() keeps it off (docs/spec/hardware-ld6100.md 4)
+// LD6100: board descriptor. Compile-only bring-up skeleton (docs/spec/hardware-ld6100.md 4). The programming UART,
+// the boot ROM stub route and both flash chips are measured (1.2, 1.3); the display controller, the key wiring, the
+// power latch and the RF chain are not, so those interfaces stay placeholders that drive no hardware: the display is
+// a headless 128x64 mono frame buffer, the key scan finds no keys, and the radio refuses to tune or transmit. The data
+// flash is the platform's real SPI0 driver (flash_ld6100.c), with only its erased tail writable. The transmit bands
+// carry tx = false, so the core refuses to transmit even if the stub one day could: the first image on the radio must
+// have RF transmit disabled, and board_rf_safe() keeps it off.
 #include "board.h"
 #include "config.h"
 #include "ld6100.h"
@@ -34,7 +36,8 @@ const board_t board = {
 	.keymap_len = 0,
 	.radio = &ld6100_radio,
 	.power = &ld6100_power,
-	.flash = &ld6100_flash,
+	// The measured SPI0 data flash; a failed probe leaves size = 0 and the core stores nothing
+	.flash = &hrc_flash_spi0,
 #if CONFIG_DMR
 	.dmr = &hrc_dmr,
 	.audio = &hrc_audio_pcm,
@@ -68,7 +71,11 @@ void board_early_init(void)
 {
 }
 
-// Drivers that sleep: none yet
+// Drivers that sleep. The flash config comes first: init probes a real chip on SPI0 and reads its unique ID.
+// The IO mux is left at the boot ROM's state (the stub read the chip there), since the stock firmware's final
+// mux has not been measured (docs/spec/hardware-ld6100.md 1.3).
 void board_init(void)
 {
+	ld6100_flash_setup();
+	hrc_flash_spi0.init();
 }

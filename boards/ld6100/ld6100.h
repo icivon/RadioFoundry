@@ -14,7 +14,8 @@ extern const hal_display_t ld6100_display;
 extern const hal_input_t ld6100_input;
 extern const hal_radio_t ld6100_radio;
 extern const hal_power_t ld6100_power;
-extern hal_flash_t ld6100_flash;
+// The data flash's board configuration (flash_ld6100.c), applied in board_init before hrc_flash_spi0.init
+void ld6100_flash_setup(void);
 
 // The keys the radio has (it is a handheld): the stock build has a 12-key digit pad (0-9, *, #), function keys and a
 // double PTT, with a key lock that treats the keypad and the side/top keys as two groups (docs/spec/hardware-ld6100.md
