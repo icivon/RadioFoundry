@@ -37,6 +37,9 @@ CONFIG_GPS_SKY ?= n
 # The 5802N package may be an RDA5802N broadcast receiver; its identity, bus and audio route are unconfirmed
 # (board.toml [hardware] unconfirmed)
 CONFIG_BCAST_FM ?= n
+# Whether the radio has a speaker besides the one in its body, switched by the board, is unmeasured
+# (board.toml [hardware] unconfirmed); no hal_radio_t.speaker_select hook is written
+CONFIG_SPEAKER_SELECT ?= n
 # The air band: the FD6818's AM receive path is untested on this radio
 CONFIG_AM_RX ?= n
 CONFIG_VFO ?= n
@@ -47,6 +50,7 @@ CONFIG_DTMF ?= n
 CONFIG_RX_EXT ?= n
 CONFIG_REF_TRIM ?= n
 CONFIG_APRS_RX ?= n
+CONFIG_BENCH_DIAG ?= n
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off. USB and
 # USB_NETWORK are in the platform's list
@@ -64,7 +68,7 @@ BOARD_NOT_WRITTEN += LANG_ZH	# the placeholder is a 128x64 layout, too short for
 BOARD_NOT_WRITTEN += LANG_DEFAULT_ES	# needs LANG_ES
 BOARD_NOT_WRITTEN += LANG_DEFAULT_IT	# needs LANG_IT
 BOARD_NOT_WRITTEN += LANG_DEFAULT_ZH	# needs LANG_ZH
-BOARD_NOT_WRITTEN += BACKLIGHT_TEST	# the backlight wiring isn't measured; the stock build has no backlight control (docs/spec/hardware-ld6100.md 2.3)
+BOARD_NOT_WRITTEN += BENCH_DIAG	# bench diagnostics aren't written: no board.audio_tap yet, and the backlight wiring isn't measured (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += UI_SETTINGS	# no key map yet: the key wiring isn't measured (docs/spec/hardware-ld6100.md 3.1)
 BOARD_NOT_WRITTEN += CHANNEL_LIST	# no key map yet (above)
 BOARD_NOT_WRITTEN += CHANNEL_EDIT	# no key map yet (above)
@@ -75,10 +79,7 @@ BOARD_NOT_WRITTEN += DMR_TMS	# the TMS format of text messages (above)
 BOARD_NOT_WRITTEN += ZONE_SHARE	# no key map yet (above): an offered zone can't be shown or accepted
 BOARD_NOT_WRITTEN += DIAG	# no key map yet (above): the diagnostics page is a screen
 BOARD_NOT_WRITTEN += CRASH_SCREEN	# no key map yet (above); the debug link reads the crash log
-BOARD_NOT_WRITTEN += CRASH_REPORT	# sent from the crash log's screen
 BOARD_NOT_WRITTEN += VFO	# no key map yet (above): no digits to type a frequency; the stock build has a 12-key digit pad (docs/spec/hardware-ld6100.md 2.3)
-BOARD_NOT_WRITTEN += VFO_FM	# the VFO (above)
-BOARD_NOT_WRITTEN += VFO_DMR	# the VFO (above)
 BOARD_NOT_WRITTEN += DUAL_WATCH	# no key map yet (above): channel B can't be picked
 BOARD_NOT_WRITTEN += DTMF	# no key map yet (above): the 12-key digit pad is unmeasured (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += AM_RX	# the FD6818's AM receive path is untested on this radio
@@ -86,6 +87,5 @@ BOARD_NOT_WRITTEN += RX_EXT	# the FD6818 band table isn't verified on this radio
 BOARD_NOT_WRITTEN += REF_TRIM	# the reference trim isn't measured (no hal_radio_t.ref_trim hook yet)
 BOARD_NOT_WRITTEN += APRS_RX	# the FM receive audio isn't sampled yet (the AFSK input path)
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
-BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
 BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the host link's 115200 baud
 BOARD_NOT_WRITTEN += HOTSPOT_SPLIT	# the per-burst TX path has no continuous base-station outbound

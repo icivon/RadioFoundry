@@ -19,6 +19,9 @@ BOARD_CORE_DIRS := core/rx2
 BOARD_NAND_DIRS := drivers/flash/nand_sectors drivers/flash/nand_blocks
 # The 320x240 panel at full resolution in 16 colors (display_gd88.c): the frame buffer is 37.5 KB with 240 rows
 MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=240u
+# Radio task: a TFTP write of the ID database over DMR IP down to a NAND page move, 2948 bytes; with make stack-check's
+# overhead and margin (196 bytes), 788 words
+MCU_DEFS   += -DRADIO_TASK_STACK=788
 # The image starts where the IAP loader jumps with the first stage (boot/gd88): the stub window
 # on the PC cable at power-on, then the application right after it. It starts with the entry word the IAP loader
 # checks for
@@ -29,3 +32,6 @@ BOOT_DEFS  := -DBOOT_WINDOW=10
 BOOT_SIGNATURE := 2c1101c0
 # Headers next to the board's own: the shared code's
 BOARD_INC  := boards/gd88/common
+# The bezel hides the 320x240 panel's right edge (not the small glass's: display_gd88.c). 5 px still cut the status
+# bar's % sign in half on the radio
+DISPLAY_INSET_RIGHT := 10

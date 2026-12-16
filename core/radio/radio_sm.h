@@ -26,8 +26,9 @@
 #include "radio/radio_trunk.h"	// not under roaming: trunking builds without it
 #endif
 
-#define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR_CWID)	// the CW keyer (radio_sm.c)
+#define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR)	// the CW keyer (radio_sm.c)
 #define RADIO_POLL_MS		25	// status poll and squelch period
+#define RADIO_UNLOCK_POLLS	4	// polls in a row before a synthesizer lock change shows in the view (CONFIG_SYNTH_LOCK)
 #define RADIO_RETUNE_SETTLE_MS	400	// RREQ_RETUNE: tune once the reference trim has held this long
 #define RADIO_TICK_MS		10	// DMR call stack poll (radio_sm_tick)
 // The LEDs on a repeater wake-up and a TX deny (docs/spec/radio-features.md 5.7): while the radio waits for a
@@ -37,6 +38,7 @@
 #define RADIO_LED_STUCK_STEP_MS	125	// a stuck PTT line: red and green in turn, to ask for a power cycle
 #define RADIO_LED_DENY_STEP_MS	100
 #define RADIO_LED_DENY_STEPS	6
+#define RADIO_LED_SCAN_STEP_MS	250	// CAP_LED_SCAN_FLASH: green on, then off, this long each
 #define RADIO_TOT_DEFAULT_S	180	// TX time-out
 #define RADIO_VFO_STEP_HZ	12500
 
@@ -110,6 +112,9 @@
 #define RADIO_RX2_REFRESH_MS	2000
 #define RADIO_RX2_TUNE_MS	1500
 #define RADIO_RX2_RETRY_MS	10000
+// ... one that only senses a DMR channel (rx2_status_t.sense): after a look there found no call for us, the next look
+// waits for its carrier to drop or this long
+#define RADIO_RX2_RELOOK_MS	5000
 #define RADIO_SCAN_HOLD_S	5
 #define RADIO_SCAN_DELAY_MS	2000
 
@@ -132,8 +137,10 @@
 #define RADIO_VOX_RX_GUARD_MS	500
 
 // Receiver battery saving: awake RADIO_SAVE_WAKE_MS (the first RADIO_SAVE_SETTLE_MS of it ignored), asleep
-// RADIO_SAVE_SLEEP_MS x 1, 2 or 4
-#define RADIO_SAVE_WAKE_MS	100
+// RADIO_SAVE_SLEEP_MS x 1, 2 or 4. The wake gives three squelch polls 25 ms apart: 50 ms, more than the 30 ms gap
+// between a DMR portable's bursts, so a wake always reads its carrier once (two polls, at 100 ms, could both fall in
+// gaps, and with the cycle then a multiple of the 60 ms frame, every later wake too)
+#define RADIO_SAVE_WAKE_MS	125
 #define RADIO_SAVE_SETTLE_MS	50
 #define RADIO_SAVE_SLEEP_MS	200
 
@@ -201,6 +208,8 @@ typedef enum {
 	RREQ_AIR_TX,		// ... arg 1 key (arg2: the longest time in ms), 0 unkey
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
 	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
+	RREQ_YSF_SET,		// radio_task.c: the same for YSF (radio_ysf_set_settings)
+	RREQ_YSF_WX,		// radio_task.c: a room command was armed (radio_ysf_wx_arm): send it as a short transmission
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif
@@ -290,6 +299,9 @@ typedef struct {
 #if CONFIG_NXDN
 	radio_nxdn_settings_t nxdn;
 #endif
+#if CONFIG_YSF
+	radio_ysf_settings_t ysf;
+#endif
 } radio_detour_home_t;
 #endif
 
@@ -301,7 +313,7 @@ typedef struct {
 	channel_t vfo_ch;		// the VFO's settings, kept while on a channel
 	bool vfo_seeded;		// vfo_ch holds a frequency
 	uint32_t vfo_step_set;		// the VFO's step as set, 0 = auto: from the width (view.vfo_step_hz has the one in use)
-	uint32_t vfo_talk_id;		// the DMR VFO's talk target (CONFIG_VFO_DMR), 0 = none chosen: talkgroup 9
+	uint32_t vfo_talk_id;		// the DMR VFO's talk target (CONFIG_VFO with CONFIG_DMR), 0 = none chosen: talkgroup 9
 	bool vfo_talk_private;
 	uint8_t vfo_idx;		// which VFO the four above are: 0 or 1 (view.vfo_index)
 #if CONFIG_DUAL_WATCH
@@ -359,6 +371,7 @@ typedef struct {
 #endif
 	int8_t green_out;
 	int8_t red_out;
+	int8_t blue_out;
 	// The LEDs' timed signals (outputs()): led_now is the time of the entry point that runs last (poll, tick,
 	// request), since outputs() is called from everywhere without one
 	uint32_t led_now;
@@ -412,6 +425,11 @@ typedef struct {
 	uint32_t rx2_try_ms;		// last time it was given the other channel, or found down
 	uint32_t rx2_refresh_ms;	// last time its settings went again
 	int8_t rx2_audio_out;		// last board.rx2->audio(), -1 = none yet
+	bool rx2_look;			// the second receiver only senses its channel: the main one went there to decode
+	bool rx2_relook;		// ... its carrier dropped since the last look ended, or that look played a call: the
+					// next one goes at once
+	bool rx2_look_call;		// ... this look played a call for us
+	uint32_t rx2_look_ms;		// ... when the last look ended
 	// One receiver, in the wait after a signal: on the other channel for a look (scan.tuned_ms its start), the wait's
 	// start to go back to, and whether this look heard a signal
 	bool dual_peek;
@@ -438,6 +456,10 @@ typedef struct {
 	bool roger_lead;		// the tone running is the start tone on air (PTT is down): it ends with the microphone live
 	beep_seg_t roger_seg[SIG_STEPS];
 #endif
+#endif
+#if CONFIG_SIG_TONES
+	uint32_t fm_pre_ms;		// FM: PTT is down and the start tone plays on the speaker before keying (fm_start_before_key); its start, 0 = none
+	uint8_t fm_pre_go;		// ptt_down's second pass: 1 = the tone has played (key now), 2 = key without waiting
 #endif
 #if CONFIG_DTMF
 	bool dtmf_held;			// the key of the digit sounding (view.dtmf) is still down
@@ -513,6 +535,7 @@ typedef struct {
 	uint16_t latch_ch;
 	bool latch_vfo;
 	bool scan_hear_all;	// ... and carried by a scan (not dual watch) started with it on: on at every stop
+	bool dmon_press;	// the monitor key went down on DMR: its release toggles digital monitor
 	// The focused row's target (RREQ_DMR_FOCUS) and the one-shot target PTT took from it: the talk target until
 	// one_shot_until (0 = while the call goes on), on channel one_shot_ch
 	uint32_t focus_id;
@@ -539,9 +562,9 @@ typedef struct {
 	uint32_t cw_start_ms;		// carrier up
 	uint16_t cw_tone_hz;
 	bool cw_key;			// the tone keyed now
-	bool cw_sfr;			// the SFR repeater's ID (CONFIG_SFR_CWID), not the hotspot's
+	bool cw_sfr;			// the SFR repeater's ID (CONFIG_SFR), not the hotspot's
 #endif
-#if CONFIG_SFR_CWID
+#if CONFIG_SFR
 	radio_cwid_t cwid;		// the SFR repeater's ID schedule (the counts are in view.dmr)
 #endif
 #endif
@@ -635,6 +658,9 @@ typedef struct {
 	bool satellite_arm_active;
 	uint32_t satellite_arm_end_ms;
 #endif
+#endif
+#if CONFIG_SYNTH_LOCK
+	uint8_t unlock_polls;	// status polls in a row whose lock disagrees with view.rx_unlocked
 #endif
 } radio_sm_t;
 

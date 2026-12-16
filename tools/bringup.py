@@ -75,7 +75,7 @@ def _boards():
         return _BOARDS
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import boards as registry
-    sws = switches()
+    sws = switches() + derived_switches()
     out = {}
     try:
         for bid, b in registry.load(ROOT).items():
@@ -100,6 +100,14 @@ def switches():
     return m.group(1).replace("\\\n", " ").split()
 
 
+def derived_switches():
+    """The switches config/features.mk derives from others (CONFIG_IMBE from CONFIG_P25 and BOARD_NO_PCM): the build
+    defines them beside FEATURES (FEATURE_DEFS), and a test may need one (needs_switch)."""
+    text = open(os.path.join(ROOT, "config", "features.mk")).read()
+    m = re.search(r"^FEATURE_DEFS\s*:=\s*\$\(foreach f,\$\(FEATURES\)([^,]*),", text, re.M)
+    return m.group(1).split() if m else []
+
+
 def load_features(path=FEATURES_TOML):
     """The checklist as a list of entries, each with its id ([feature.<id>])."""
     with open(path, "rb") as f:
@@ -109,6 +117,9 @@ def load_features(path=FEATURES_TOML):
         e = dict(e, id=fid)
         for k in ("source", "planned_tests", "manual"):
             e.setdefault(k, [])
+            # a plain string here walks character by character wherever these are iterated (print_owner)
+            if not isinstance(e[k], list) or not all(isinstance(x, str) for x in e[k]):
+                raise SystemExit(f"features.toml: [feature.{fid}] {k} must be a list of strings")
         e.setdefault("switch", None)
         e.setdefault("requires", None)
         feats.append(e)
@@ -218,7 +229,8 @@ def resolve(board, e):
 
 
 def absent_switches(board):
-    """The switches a board leaves out by design: n/a, not written, or off in its default build. A test marked
+    """The switches a board leaves out by design: n/a, not written, or off in its default build (a derived one
+    included: CONFIG_IMBE is off on a board without a PCM path). A test marked
     needs_switch for one of them skips not_built there, and bring-up excuses that (tests/hil/bringup_plugin.py)."""
     bd = _boards()[board]
     return sorted(set(bd["unsupported"]) | set(bd["not_written"]) | {s for s, v in bd["config"].items() if v != "y"})
@@ -585,9 +597,11 @@ def reported_feature_errors():
     return errs
 
 
-def check(feats, boards, records, found, all_switches):
+def check(feats, boards, records, found, all_switches, derived=()):
     """The consistency errors (strings), and notes. Missing or stale records are never errors: only a malformed
-    checklist, marker, override or record is."""
+    checklist, marker, override or record is. A feature's switch may also be a derived one (a part another switch
+    builds where the hardware has what it needs); every switch of all_switches needs an entry, a derived one doesn't."""
+    known = set(all_switches) | set(derived)
     errs, notes = [], []
     by_switch = {}
     for e in feats:
@@ -599,7 +613,7 @@ def check(feats, boards, records, found, all_switches):
         if not re.fullmatch(r"[a-z][a-z0-9_]*", e["id"]):
             errs.append(f"{where}: the id is not snake case")
         if e["switch"]:
-            if e["switch"] not in all_switches:
+            if e["switch"] not in known:
                 errs.append(f"{where}: switch {e['switch']} is not in config/features.mk")
             by_switch.setdefault(e["switch"], []).append(e["id"])
         if e["requires"] and e["requires"] not in all_switches:
@@ -730,7 +744,7 @@ def cmd_check(args):
     boards = _boards()
     records = load_records(args.results)
     found = collected(args)
-    errs, notes = check(feats, boards, records, found, all_switches)
+    errs, notes = check(feats, boards, records, found, all_switches, derived_switches())
     if found is None:
         notes.append("pytest not installed: the tests' feature markers not checked")
     for n in notes:

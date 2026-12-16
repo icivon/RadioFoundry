@@ -7,6 +7,7 @@
 #include "config.h"
 #include "radio/beep.h"
 #include "board.h"
+#include "crash/crash.h"
 #include "hal_time.h"
 #include "debuglink/debuglink.h"
 #include "debuglink/debuglink_proto.h"
@@ -16,9 +17,7 @@
 #include "debuglink/dlog.h"
 #include "hostlink/build_info.h"
 #include "hostlink/hostlink.h"
-#if CONFIG_WATCHDOG
 #include "app/watchdog.h"
-#endif
 #include "hostlink/hostlink_view.h"
 #include "stubentry/stub_entry.h"
 #if CONFIG_HOTSPOT
@@ -122,7 +121,7 @@ static bool summary_line(uint8_t i, char *buf, uint8_t len)
 	switch (i) {
 	case 0:
 		dl_fmt(buf, len, "radio %s %s ch %u '%s' %u.%05u %s%s",
-		       v->ch.mode == RADIO_MODE_NXDN ? "NXDN" : v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM", v->vfo ? "VFO" : "MEM", v->channel_number, v->ch.name, (unsigned)(v->ch.rx_hz / 1000000u),
+		       v->ch.mode == RADIO_MODE_YSF ? "YSF" : v->ch.mode == RADIO_MODE_NXDN ? "NXDN" : v->ch.mode == RADIO_MODE_P25 ? "P25" : v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM", v->vfo ? "VFO" : "MEM", v->channel_number, v->ch.name, (unsigned)(v->ch.rx_hz / 1000000u),
 		       (unsigned)((v->ch.rx_hz % 1000000u) / 10u), state_name((uint8_t)v->state),
 		       v->hotspot ? " HOTSPOT" : "");
 		return true;
@@ -202,6 +201,7 @@ static size_t cmd_reset(uint8_t *out)
 	debuglink_dmr_data_reset();
 	debuglink_p25_reset();
 	debuglink_nxdn_reset();
+	debuglink_ysf_reset();
 	uint32_t now = hal_millis();
 	dlog("debuglink: counters reset");
 	out[0] = DL_ST_OK;
@@ -232,7 +232,7 @@ static size_t cmd_version(uint8_t *out, size_t cap)
 	}
 	dl_text_kv_str(&t, "board", board.name);
 	dl_text(&t, "features=%s%s\n", build_modes_now(), build_features_now());
-	dl_text_kv_str(&t, "codec", debuglink_codec_id(board.vocoder));
+	dl_text_kv_str(&t, "codec", board_codec_id());
 	if (d != NULL) {
 		dl_text(&t, "display=%ux%ux%u\ninset=%u,%u,%u,%u\n", d->width, d->height, d->bpp, d->inset_top,
 			d->inset_bottom, d->inset_left, d->inset_right);
@@ -729,7 +729,7 @@ static void reboot_now(void)
 		return;
 	}
 	settings_flush();	// a change still in its save delay (a mode picked just before) survives the restart
-	if (!board.system->reboot(reboot_mode)) {
+	if (!crash_reboot(board.system, reboot_mode, CRASH_WHY_DEBUGLINK)) {
 		dlog("debuglink: reboot %u failed (%u)", reboot_mode, DL_REBOOT_ARM_FAILED);
 	}
 }
@@ -757,7 +757,8 @@ static size_t cmd_storage(const uint8_t *req, uint16_t len, uint8_t *out, size_t
 		put32(out + 15, 2u * STORAGE_SECTOR);
 		put32(out + 19, m->calibration_addr);
 		put32(out + 23, m->calibration_size);
-		return 27;
+		out[27] = storage_range_foreign() ? 1u : 0u;	// flags; hosts that predate it read 27 bytes
+		return 28;
 	}
 	case DL_STORAGE_OP_READ: {
 		if (len != 7) {
@@ -796,7 +797,7 @@ static size_t cmd_storage(const uint8_t *req, uint16_t len, uint8_t *out, size_t
 		if (!storage_claim_request()) {
 			return status_only(out, DL_ST_UNAVAILABLE);	// not foreign: nothing to claim
 		}
-		dlog("debuglink: storage region claimed, erasing");
+		dlog("debuglink: storage claimed, erasing");
 		out[0] = DL_ST_OK;
 		out[1] = DL_REBOOT_OK;
 		return 2;
@@ -808,7 +809,7 @@ static size_t cmd_storage(const uint8_t *req, uint16_t len, uint8_t *out, size_t
 
 // --- dispatch ---
 
-#define LINK_WATCH	(CONFIG_WATCHDOG && CONFIG_CRASH_LOG)	// the tick that acts on it needs both
+#define LINK_WATCH	CONFIG_CRASH_LOG	// the tick that acts on it needs the crash log
 #define LINK_WATCH_MIN_S	5u	// a typo must not become a restart loop
 
 #if LINK_WATCH
