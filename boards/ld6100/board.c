@@ -12,6 +12,16 @@
 #include "ld6100.h"
 #include "platform.h"
 #include "hrc_afsk.h"
+// The DMR/air interfaces the board descriptor references below; include them under the same switches as those
+// references, so a build with the features off needs neither the symbols nor their platform sources.
+#if CONFIG_DMR
+#include "dmr_glue.h"
+#include "audio_pcm.h"
+#include "vocoder.h"
+#if CONFIG_AIR
+#include "modem/hrc7000/hrc7000_air.h"
+#endif
+#endif
 
 // Owner-reported UHF/VHF handheld (docs/spec/hardware-ld6100.md); receive only, unverified
 static const band_t bands[] = {

@@ -45,18 +45,35 @@ These steps were done on the radio and need no repeat before the image exists. T
    python3 tools/boards.py check
    ```
 
-4. **Enter the stub, not the factory IAP mode.** Radio off, cable in, run a stub tool without `--board` so the
-   generic profile drives no LED pins, then switch the radio on when the tool asks. The tool reads both flashes in
-   one boot; no key combination is needed. The unverified part is writing, so do not pass a write option.
+4. **Enter the stub, not the factory IAP mode.** Radio off, cable in, run a stub tool, then switch the radio on when
+   the tool asks. The boot ROM answers on UART0; no key combination is needed. For a read-only check, run without
+   `--board` so the generic profile drives no pins. The owner verified the stock backup and restore byte for byte and
+   authorised test flashing, so `boards/ld6100/board.toml` now has a `[flash.stub]` profile (id 8) and the write path
+   is exercised by the first image below. Confirm the stock backup is still available before every write.
 
 ## 2. First image: boot and debug link
 
-| Look for | Proves | If not |
+The first RadioFoundry image was written through the boot ROM stub and ran on the radio (2026-12-16, commit
+`4653a2bd`, sha256 `a72bb4c15f100c19982af2b4b958f26686a82149d0ad1676f3eb48b9ffe43610`). `stubtool.py --write-app
+--board ld6100 --replace-stage --boot reset` wrote 61 sectors, verified them by CRC, repointed the boot ROM flag to
+`0x0300C000` and reset the radio. `--replace-stage` is needed because the stock application at `0xC000` starts with
+the same `2C 11 01 C0` prefix stubtool uses to detect a RadioFoundry first stage; this board has no first stage
+(`first_stage = null`), so overwriting that sector is correct. The stock backup is the recovery route.
+
+| Look for | Proves | Result (2026-12-16) |
 |---|---|---|
-| The radio stays on after release | `crt0`, clocks, `board_early_init` | The power latch is not wired in `power_ld6100.c`; measure its pin rather than guessing |
-| The board does not power off or drive RF | `board_rf_safe()` and the `tx = false` band table | The pin map is empty; keep the bands receive-only until the PA and PTT pins are measured (3) |
-| `tools/rfoundry_debug.py --port COM4 version` answers | UART0 host link and the debug link on the programming cable | The cable's data line may share PTT. Check the raw PTT pin while the host sends, as in adding-a-radio.md's bring-up order 3, before any transmit |
-| `... diag` shows the data flash's JEDEC `C8 40 18` | SPI0 init, chip select, IO mux | `flash_ld6100.c`'s `PIN_FLASH_CS`, and `board_early_init`'s IO mux: the boot ROM left `IO_DIPLEX1 = 0xFFEFFE07`, one bit off the DM-32's value; measure before copying another board's `io_init` |
+| The radio stays on after release | `crt0`, clocks, `board_early_init` | Pass: stable for the whole session (`uptime_ms` kept rising) |
+| The board does not power off or drive RF | `board_rf_safe()` and the `tx = false` band table | Pass: `diag` reports `tx 0ms`, no transmit |
+| `tools/rfoundry_debug.py --port COM4 version` answers | UART0 host link and the debug link on the programming cable | Pass: `pong in 7.3 ms`; `board=LD6100`, `git=4653a2bd-dirty`, matching image sha256 |
+| `... diag` shows the data flash's JEDEC `C8 40 18` | SPI0 init, chip select, IO mux | Pass: `support` reports `hw.flash=C84018`; `settings.saves=1, failures=0` confirms a real settings write |
+| `... view` has a live radio and UI | radio core and the placeholder display | Pass: `ui.screen=home`, FM channel `Simplex 145.500` 145.50000 IDLE, `codeplug=builtin` |
+
+The HIL bring-up run recorded `docs/testing/results/ld6100/20261216-130817-4653a2bd.json`: 14 passed, 13 skipped
+(transmit and bench tests correctly skipped without `--allow-rf` / numpy), 3 failed. The failures are open adaptation
+items, not boot failures: `test_soc_register_matches_read_mem` (the C-SKY platform has no INFO_CHIP command —
+`rfoundry_debug.py chip` reports "no ID or option byte registers"); `test_settings_saved` and `test_storage_region`
+(the settings area at `0x900000` is reported as `region=none` / `settings.load=ram`: the foreign-region guard has not
+been claimed for this board). Resolve those before recording `settings_store` as working.
 
 ## 3. Display and keys: the two gates still closed
 
@@ -80,8 +97,10 @@ The data flash can be read; nothing on the panel or keypad has been measured.
    off by default until that path has run on the radio.
 4. The stock codeplug format is not mapped. Writing a native converter needs reads taken before and after single
    changes in the stock menu, compared with `dmrconf decode` of the same codeplug ([CLEANROOM.md](../CLEANROOM.md)).
-5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- ...`; a seed record is not useful
-   yet because no RadioFoundry feature has run on the radio.
+5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- --radio-port <port>`. The boot and
+   debug-link features above were recorded on 2026-12-16; the settings and chip-register failures in section 2 are
+   the next items to close.
 
-Do not touch the radio's flash with a write option while the stub's write path and the factory restore are both
-unverified. Do not transmit without the owner's authorization and a dummy load.
+The boot ROM stub write path and the factory restore are both verified on this radio, and the owner authorised test
+flashing, so writing a bring-up image through the stub is supported. Keep a verified stock backup before every write.
+Do not transmit without the owner's authorization and a dummy load.

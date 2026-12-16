@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
-# LD6100 feature defaults (config/features.mk lists them all). Compile-only bring-up skeleton
+# LD6100 feature defaults (config/features.mk lists them all). Bring-up skeleton
 # (docs/spec/hardware-ld6100.md 4): the display controller, the keypad wiring, the RF profile, the flash roles and the
-# calibration are not measured yet, so the image builds but must not be flashed. The bring-up display is a 128x64 mono
+# calibration are not measured yet, so the first image is receive-only with transmit disabled and is written through
+# the boot ROM stub (board.toml [flash.stub]) after a factory backup. The bring-up display is a 128x64 mono
 # placeholder (display_ld6100.c), the key scan finds no keys, and the radio stub refuses to tune or transmit. What the
 # hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably lacks is in
 # BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)

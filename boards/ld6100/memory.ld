@@ -11,8 +11,8 @@
  * 0x030A_163C..0x030B_415C (0x12B20 bytes, run address 0x0001_795C). Its tables are at 0x0306_E970..0x0306_F6C0
  * (0x2D50 bytes) and run at 0x1800_32E0. The codec slot below is still a placeholder in RadioFoundry's own program
  * flash; the merge tool carves the stock windows into it on the user's machine. 0x0100_0000 (where the stock image's
- * resource pointers point) does not answer in the boot ROM state. The image must not be flashed until the write path
- * is verified.
+ * resource pointers point) does not answer in the boot ROM state. The boot ROM stub writes the application (board.toml
+ * [flash.stub]); the owner verified a factory backup and restore before authorising test flashing.
  *
  * Program flash (XIP): the flag and first block 0x0300_0000..0x0300_C000 (never written), the application from
  * 0x0300_C000 (board.mk APP_BASE), the codec slot 0x030E_8000..0x0310_0000. */

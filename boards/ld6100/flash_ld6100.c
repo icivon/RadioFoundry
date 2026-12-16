@@ -6,6 +6,7 @@
 // here: every area the core may write sits in the erased tail above 0x8F3000. The IO mux and the write path
 // are NOT verified on the radio. If init's probe fails, hrc_flash_spi0.size stays 0 and nothing is stored.
 #include "ld6100.h"
+#include "pins.h"
 #include "platform.h"
 
 static const hal_flash_map_t flash_map = {

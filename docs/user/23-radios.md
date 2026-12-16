@@ -20,7 +20,7 @@ and what has been checked on it.
 | [AnyTone AT-D578UV](#anytone-at-d578uv) | AnyTone AT-D578UV PRO, AnyTone AT-D578UV PLUS | FM, DMR voice, text messages and positions, P25 and NXDN voice, dual watch, GPS and the flash stub work on the GD32F303 radios. Open: air band AM on a radio with the KTMicro receiver. The AT32 radios take the d578uva beta build. |
 | [Retevis RT10](#retevis-rt10) |  | Boots from the boot ROM with the host link, stub entry, the watchdog and the crash log. FM receive with CTCSS/DCS decode, FM transmit, DMR transmit and receive with the radio's own codec, P25 (conventional, and trunked transmit) and NXDN at 4800 bit/s on stored channels, and APRS transmit work on the radio. |
 | [Baofeng DM-36](#baofeng-dm-36) | DM36UV, DM36PRO, DM36 PLUS, DM36Ultra, MD36UV, AT36D, GT36D | Boot and debug link verified over the programming cable. Two-way FM and DMR voice checks are pending on this build. |
-| [LD6100](#ld6100) |  | Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, but nothing is verified on the radio yet — the display, the keys, the RF chain, the flash roles and the memory map are unmeasured; the hardware page has the state. Do not flash it. |
+| [LD6100](#ld6100) |  | Compile-only bring-up skeleton: the image builds for the HR_C7000 platform with the host link and the debug link, but no RadioFoundry image has run on the radio. Measured: the programming UART (CH340, UART0 at 115200), the factory update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both flash chips (2 MiB of program flash at 0x0300_0000, 16 MiB of data flash). Not measured: the display's controller, the keypad wiring, the RF chain and the memory map. The hardware page has that state, plus what the owner's static analysis of the stock build established about the panel and the keys. The owner verified a full factory backup and restore and authorised test flashing: test images boot with RF transmit disabled and are restored from the stock backup when bring-up fails. |
 <!-- end generated -->
 
 [Planned radios](#planned-radios) lists the radios that aren't built yet.
@@ -971,8 +971,9 @@ A UHF/VHF handheld reported by its owner, in bring-up. Nothing on the radio is v
 the keypad wiring, the RF profile, the flash roles and the memory map are unmeasured, so the LD6100 build is a
 compile-only skeleton — it builds with the host link and the debug link, drives no hardware, and finds no keys. The
 owner's analysis of a stock build shows a 1.77″ color panel (128×160, mounted landscape) and a 12-key digit pad with
-function keys and a double PTT, which the port still has no driver or key map for. No image may be written to the
-radio, and no tool can: the radio has no flash-stub profile yet
+function keys and a double PTT, which the port still has no driver or key map for. The owner verified a complete
+factory backup and restore and authorised test flashing, so a boot-ROM flash-stub profile exists and a first
+receive-only, transmit-disabled image can be written for bring-up. Restore the stock backup if it does not boot
 ([hardware and bring-up state](../spec/hardware-ld6100.md)).
 
 ## TYT MD-9600

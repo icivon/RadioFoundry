@@ -445,8 +445,12 @@ image feature-complete.
 | Audio and codec | Audio routing. The local codec is located and its hosting is written ([codec-ld6100.md](codec-ld6100.md)); no codec bytes were committed or shared. Still open: build the merged image and verify voice on the radio |
 | Operating behavior | Owner-authorized measurements on the radio; safe receive tests first and transmit tests only on an appropriate bench setup |
 
-Do not flash the supplied image or attempt a write based on its file size. Before any porting or update experiment, establish
-a verified recovery route and make complete, non-destructive backups of relevant memories.
+The owner verified a complete factory backup and restore byte for byte and authorised test flashing, so the boot ROM
+stub route is a write path for this board (a `[flash.stub]` profile in `boards/ld6100/board.toml`). Before the first
+write, re-confirm the stock backup is available, and never write based on an image's file size — the stub writes whole
+sectors of the application area only, and the factory restore is the way back. The first image has RF transmit
+disabled (a `tx = false` band table and an empty `board_rf_safe()`); receive and debug-link checks come before any
+transmit experiment.
 
 ## 5. Recommended research and bring-up order
 

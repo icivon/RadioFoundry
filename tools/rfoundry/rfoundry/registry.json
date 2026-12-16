@@ -5703,6 +5703,7 @@
    "rom_base": 50331648,
    "app_base": 50380800,
    "flash_end": 51380224,
+   "restore_end": 51380224,
    "app_region": [
     50380800,
     51281920
@@ -5730,6 +5731,7 @@
    "first_stage": null,
    "codec_tool": "hrc7000_codec",
    "codec_stock": [],
+   "codec_from": [],
    "codec": {
     "id": "ld6100-2307",
     "windows": [
@@ -5771,7 +5773,26 @@
    "dfu_layout": null,
    "original_version": null,
    "original_backup": null,
-   "stub": null,
+   "stub": {
+    "tool": "stubtool",
+    "id": 8,
+    "tested": true,
+    "latch": 255,
+    "key": 255,
+    "nand": false,
+    "progmem": 2097152,
+    "stock_console": null,
+    "rom_entry": 50380800,
+    "led": {
+     "red": 255,
+     "green": 255
+    },
+    "calibration": {
+     "data": 0
+    }
+   },
+   "variants": {},
+   "anytone_models": {},
    "build_options": [],
    "cps_radio_types": []
   },

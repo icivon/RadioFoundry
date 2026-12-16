@@ -4,8 +4,8 @@
 # the web site know about this radio. Build facts stay in board.mk and config.mk, the memory layout in
 # boards/ld6100/memory.ld. Compile-only bring-up skeleton: no RadioFoundry image has run on the radio yet. The
 # programming UART, the boot ROM, its stub route and both flash chips are measured
-# (docs/spec/hardware-ld6100.md 1.2, 1.3); the panel, the keys, the RF chain and the memory map are not. It has no
-# [flash.stub] profile, so no tool can write it (docs/dev/board-registry.md, "[flash.stub]").
+# (docs/spec/hardware-ld6100.md 1.2, 1.3); the panel, the keys, the RF chain and the memory map are not. The owner
+# verified backup and restore and authorised test flashing, so it has a [flash.stub] profile for the boot ROM route.
 
 id = "ld6100"
 name = "LD6100"
@@ -18,6 +18,9 @@ order = 22
 # the sixth character of the APRS tocall, APRDFL (docs/spec/aprs.md 4.2): one per radio, never reused
 aprs_tocall = "L"
 debuglink_aliases = []
+# The DMR ID database is off in this bring-up image (CONFIG_DMR ?= n); the data flash's top 7 MB is RadioFoundry's
+# erased tail, and the stock ID database below 0x8F3000 is left untouched (hardware-ld6100.md 1.3).
+iddb_small = "DMR is off in the bring-up image; only the data flash tail above 0x8F3000 is writable (hardware-ld6100.md 1.3)"
 
 [docs]
 hardware = "docs/spec/hardware-ld6100.md"
@@ -46,20 +49,36 @@ no RadioFoundry image has run on the radio. Measured: the programming UART (CH34
 update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both flash chips (2 MiB of \
 program flash at 0x0300_0000, 16 MiB of data flash). Not measured: the display's controller, the keypad wiring, the RF \
 chain and the memory map. The hardware page has that state, plus what the owner's static analysis of the stock build \
-established about the panel and the keys. Do not flash RadioFoundry to it."""
+established about the panel and the keys. The owner verified a full factory backup and restore and authorised test \
+flashing: test images boot with RF transmit disabled and are restored from the stock backup when bring-up fails."""
 release = "testing"
 
 # The factory update mode and a working factory backup and restore are measured, and the boot ROM's stub route reads
-# both chips (2026-12-09, docs/spec/hardware-ld6100.md 1.2, 1.3); the loader protocol and a writing route are not, so
-# nothing may write the radio yet. serial-iap describes the vendor update mode the radio really has, not a verified
-# RadioFoundry route. No [flash.stub] profile: the stub tools read it but may not write, and the web flasher has no
-# profile at all
+# both chips (2026-12-09, docs/spec/hardware-ld6100.md 1.2, 1.3). serial-iap describes the vendor update mode the radio
+# really has; the vendor loader's own protocol is still unmeasured, so rfoundry's serial route does not serve it. The
+# boot ROM stub route is the write path: the universal stub is loaded into RAM and writes the application sector by
+# sector. The owner confirmed the stock backup and restore work and verified a full restore byte for byte, and
+# authorised test flashing of a RadioFoundry image, so this board has a [flash.stub] profile. The image is still a
+# compile-only bring-up skeleton (no display, key map or RF): first test images must keep RF transmit disabled.
 [flash]
 family = "serial-iap"
 keep_codec = false
 stock_versions = []
 backup = { stock = "full", rfoundry = "full", spi_size = 0x1000000 }
-notice = "The factory update mode and its restore are confirmed, and the boot ROM's stub route reads both chips, but nothing verifies a write (docs/spec/hardware-ld6100.md 1.2, 1.3): do not write a RadioFoundry image to it."
+notice = "The owner verified a full factory backup and restore byte for byte and authorised test flashing. The boot ROM stub route writes the application; the stock image is the recovery route. This is a bring-up image with no display, keys or RF: keep transmit disabled and restore the stock backup if the image does not boot."
+
+# The boot ROM loads the universal stub into RAM; its WRITE op writes the application at 0x0300C000. The owner
+# verified backup and restore and authorised test flashing (see the [flash] notice). No power latch or LED pins are
+# measured, so the stub drives none. No --write-test region is declared, so the tool never writes the data flash; the
+# protected page named below is the factory-data first page, not a located RF calibration (which is still unknown).
+# rom_entry makes a write repoint the flag sector at the application.
+[flash.stub]
+id = 8
+tested = true
+hold_power = false
+progmem = 0x200000
+rom_entry = 0x0300C000
+calibration = { data = 0x000000 }
 
 [flash.bootloader]
 steps = [
