@@ -40,7 +40,7 @@ measurements or confirmed functional assignments.
 | Flash backups | Owner reports that both SPI flash chips have been backed up. **Measured 2026-12-09:** a complete read-only read of both chips through the SoC's boot ROM succeeded — 2,097,152 and 16,777,216 bytes, no retries (section 1.3) | A tested restore of either dump, and whether an interrupted or invalid write can still be recovered |
 | Other packages | `5802N` (24-pin), `TDA2822G`, and `SLM680G` beside the display flex | Their roles and connections. `5802N` may be an RDA5802N marking; `TDA2822G` may be an audio amplifier; neither assignment is confirmed |
 | Display | Color, landscape as mounted; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below. The local stock image drives a 160×128 landscape panel on a GPIOC three-wire bus with an ST7735-class command set (section 3.2) | Controller identity and panel datasheet; FPC pinout and bus measurements; whether nearby markings are model/date codes |
-| Controls | Numeric keys and function keys. The stock-image analysis (section 2.3) adds: a 12-key digit pad, double PTT, keypad vs side-key lock groups, and integer key values on the debug output | Key matrix/direct GPIO wiring, key labels and mapping |
+| Controls | Numeric keys and function keys. The stock-image analysis (section 2.3) adds: a 12-key digit pad, double PTT, keypad vs side-key lock groups, and integer key values on the debug output. **Owner, 2026-12-17:** this radio has two PTT keys and one side key (SK1). There is no second side key. **Measured 2026-12-17:** PTT1 PTB7, PTT2 PTC19, SK1 PTC20, idle high / pressed low (`6100/gpio-key-watch-3.json`) | Digit-pad matrix or other path: row/column pins, polarity, pull-ups |
 | Bands | UHF and VHF | Exact RX/TX ranges, power levels and band-specific RF paths |
 | Audio | 8-ohm, 2-watt speaker | Amplifier and codec routing, gain, mute and control connections |
 | GPS | No GPS module populated; a board location is available for a possible later modification | Whether pads, power, UART and antenna path are routed and usable; module compatibility and firmware support |
@@ -90,8 +90,8 @@ read both flashes with every reply checked. Nothing was written to the radio.
 | SFDP | Both parts answer SFDP v1.6 with one parameter header pointing at 0x30. The basic-flash table reports the density as 16 Mbit (2 MiB) and 128 Mbit (16 MiB), and bit 0 of its first DWORD is set: **4 KiB sector erase is supported** on both. The two tables differ only in the density byte and one byte at 0x51 |
 | Status register | Read status 1 is `00` on both parts: no block-protect bit set and no status-register write protection, so the chips are not write-protected by their own registers at this moment |
 | Unique ID | Both parts answer `4B` (read unique ID) with 8 bytes. They are device identifiers, so this page does not record them; they are in the local dump notes |
-| Address space | Measured through the stub, one window at a time: `0x0300_0000` reads as program flash offset 0 at a 1:1 offset; main SRAM answers across `0x0001_0000`–`0x0005_7FFF` (288 KiB) and the system SRAM across `0x1800_0000`–`0x1800_7FFF` (32 KiB), both the sizes the platform documents ([hardware-dm32.md](hardware-dm32.md) 2). The boot ROM's IO mux left `IO_DIPLEX1 = 0xFFEFFE07`, **one bit different** from the `0xFFFFFE07` the DM-32 board sets for SPI0: the boot ROM's state is not the board's final mux, so do not copy that board's `io_init` values into this one. **`0x0100_0000` and `0x0200_0000` do not answer**: a read there takes the CPU down, so the stub stops replying and the radio needs a power cycle. The 0x0100_0000 segment of the owner's static analysis (section 2.3) is therefore not a CPU address the boot ROM maps — it may be a bank number, or a window the stock firmware maps later; it is not readable in this state |
-| Keys | Not readable by passive means: with the stub running, the data registers of the three GPIO ports stayed unchanged through a 90 s window in which the owner pressed PTT1, PTT2, both side keys, the digits and `*`/`#`. The stub drives no scan lines and the ports have no pull-ups set, so a matrix cannot be read this way. The key map needs either a RadioFoundry build that scans the matrix or an electrical measurement (section 3.1) |
+| Address space | Measured through the stub, one window at a time: `0x0300_0000` reads as program flash offset 0 at a 1:1 offset; main SRAM answers across `0x0001_0000`–`0x0005_7FFF` (288 KiB) and the system SRAM across `0x1800_0000`–`0x1800_7FFF` (32 KiB), both the sizes the platform documents ([hardware-dm32.md](hardware-dm32.md) 2). The boot ROM's IO mux left `IO_DIPLEX1 = 0xFFEFFE07`, **one bit different** from the `0xFFFFFE07` the DM-32 board sets for SPI0: the boot ROM's state is not the board's final mux, so do not copy that board's `io_init` values into this one. A later RadioFoundry image that left `board_early_init` empty read `IO_DIPLEX1 = 0xFFEFFFFF` after clock init (bits 8:3 set, SPI0 pads as GPIO) and the data-flash probe failed. `board_early_init` now clears only that SPI0 field; the 2026-12-17 image then read `IO_DIPLEX1 = 0xFFEFFE07` again and `support` reported `hw.flash=C84018`. **`0x0100_0000` and `0x0200_0000` do not answer**: a read there takes the CPU down, so the stub stops replying and the radio needs a power cycle. The 0x0100_0000 segment of the owner's static analysis (section 2.3) is therefore not a CPU address the boot ROM maps — it may be a bank number, or a window the stock firmware maps later; it is not readable in this state |
+| Keys | Stub watch of GPIO_DR (output latch) saw no change in 90 s of key presses. A later RadioFoundry image read GPIO_EXT (pad levels). The third labelled capture (`6100/gpio-key-watch-3.json`) maps three direct inputs, idle high / pressed low: PTT1 PTB7, PTT2 PTC19, SK1 PTC20. Those pins are in `boards/ld6100/pins.h`; `scan()` ORs the two PTT pads into `KEY_PTT`. The 12-key digit pad still produced no unmasked high-to-low, so it still looks like a matrix that needs driven scan lines (section 3.1) |
 | Keep the dumps local | Both files hold vendor code, a device identifier and, in the data flash, a contact database of third parties. They are not in Git and must not be published ([CLEANROOM.md](../CLEANROOM.md)) |
 
 #### Program flash layout
@@ -341,17 +341,20 @@ route are confirmed. No matching `SLM680G` or `TDA2822G` board integration was f
 remain open.
 
 The stock image gives a GPIOC serial bus and an ST7735-class command set, but the controller is still unnamed and the
-path is untested on the FPC (section 3.2). The shared UI/input model should accommodate the keypad, but the board still
-needs a measured key map. GPS support may be kept as an optional future path in the board design, as requested by the
+path is untested on the FPC (section 3.2). The shared UI/input model should accommodate the keypad. Three direct
+keys are mapped and checked on the radio; the 12-key digit pad still needs a measured scan. GPS support may be kept as an optional future path in the board design, as requested by the
 owner; do not report GPS as a working capability until a module is installed and its power, UART and antenna path are
 verified.
 
 ### 3.1 Key layout and count: test and adaptation plan
 
-The owner's observations establish that the LD6100 has numeric and function keys, but not their count, labels,
-electrical arrangement or exact locations. The stock-image analysis (section 2.3) narrows the shape: a 12-key digit
-pad, double PTT, and a key lock that treats the keypad and the side/top keys as two groups; keys reach the stock MMI
-as plain integers, so once the debug UART is up, pressing each key yields the number-to-key table directly. A
+The owner's observations establish that the LD6100 has numeric and function keys. On this radio, 2026-12-17, that is
+a 12-key digit pad, two PTT keys and one side key (SK1). There is no second side key. Three of those keys are
+direct GPIO inputs, idle high / pressed low: PTT1 PTB7, PTT2 PTC19, SK1 PTC20
+(`6100/gpio-key-watch-3.json`). After flashing that map, `input.raw_keys` on the radio was `0x3` (PTT1), `0x5`
+(PTT2) and `0x8` (SK1), and `0` on release. The 12-key digit pad's electrical arrangement is still open. The stock-image analysis (section 2.3) also records a key lock that
+treats the keypad and the side/top keys as two groups; keys reach the stock MMI as plain integers, so once the debug
+UART is up, pressing each key yields the number-to-key table directly. A
 different physical layout does not by itself require UI/core changes:
 `hal_input_t.scan()` reports board-specific physical key bits, and `board.keymap` maps those bits to logical actions.
 The existing input engine handles debounce, short/long presses, repeats and raw PTT edges; the UI acts on logical
@@ -383,7 +386,7 @@ Adaptation should stay in the narrowest layer:
    is separate from changing UI behavior. Run `tools/svg_keys.py tag ld6100` and `tools/svg_keys.py check ld6100` when
    the board artwork and registry entry exist.
 
-The exact LD6100 layout and key map remain unverified. Avoid chord-based shortcuts as a workaround for missing keys
+The digit pad's layout remains unverified. Avoid chord-based shortcuts as a workaround for missing keys
 unless a real usability requirement justifies them: they add ambiguity to PTT, key-lock, and update-entry behavior.
 
 ### 3.2 Display driver state and FPC checks
@@ -428,8 +431,8 @@ Before attempting the first on-radio boot, close the following gates:
    first test image must have RF transmit disabled; if that state cannot be guaranteed from the measured wiring, do
    not flash or power the image on the radio.
 4. **Debug and minimum peripherals:** identify the debug UART pins, baud and levels, plus enough clock/SRAM details to
-   bring up the SoC and get a reliable log. The display path is written from the stock image but needs FPC checks; the
-   keypad wiring still needs measurement before the first interactive test. The plans are in sections 3.1 and 3.2.
+   bring up the SoC and get a reliable log. The display path is written from the stock image but needs FPC checks.
+   PTT1, PTT2 and SK1 are mapped; the digit pad still needs measurement. The plans are in sections 3.1 and 3.2.
 5. **Build and validation:** install/check `csky-elf-gcc`, create `boards/ld6100/` with its board descriptor, linker
    memory map and build options, then compile the smallest boot/debug image. Add host tests for any new board-independent
    logic and run the board build and its required switch-off configurations before considering a radio test.

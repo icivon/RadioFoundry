@@ -20,7 +20,7 @@ and what has been checked on it.
 | [AnyTone AT-D578UV](#anytone-at-d578uv) | AnyTone AT-D578UV PRO, AnyTone AT-D578UV PLUS | FM, DMR voice, text messages and positions, P25 and NXDN voice, dual watch, GPS and the flash stub work on the GD32F303 radios. Open: air band AM on a radio with the KTMicro receiver. The AT32 radios take the d578uva beta build. |
 | [Retevis RT10](#retevis-rt10) |  | Boots from the boot ROM with the host link, stub entry, the watchdog and the crash log. FM receive with CTCSS/DCS decode, FM transmit, DMR transmit and receive with the radio's own codec, P25 (conventional, and trunked transmit) and NXDN at 4800 bit/s on stored channels, and APRS transmit work on the radio. |
 | [Baofeng DM-36](#baofeng-dm-36) | DM36UV, DM36PRO, DM36 PLUS, DM36Ultra, MD36UV, AT36D, GT36D | Boot and debug link verified over the programming cable. Two-way FM and DMR voice checks are pending on this build. |
-| [LD6100](#ld6100) |  | Bring-up skeleton: a boot and debug-link image has run on the radio, but the display driver has not. Measured: the programming UART (CH340, UART0 at 115200), the factory update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both flash chips (2 MiB of program flash at 0x0300_0000, 16 MiB of data flash). The stock image gives a 160x128 ST7735-class panel on GPIOC; that path is written but untested on the FPC. The keypad wiring, RF chain and memory map are still unmeasured. The hardware page has that state and the stock-image facts. The owner verified a full factory backup and restore and authorised test flashing: test images boot with RF transmit disabled and are restored from the stock backup when bring-up fails. |
+| [LD6100](#ld6100) |  | Bring-up skeleton: a boot and debug-link image has run on the radio, but the display driver has not. Measured: the programming UART (CH340, UART0 at 115200), the factory update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both flash chips (2 MiB of program flash at 0x0300_0000, 16 MiB of data flash). The stock image gives a 160x128 ST7735-class panel on GPIOC; that path is written but untested on the FPC. PTT1, PTT2 and SK1 are direct GPIO inputs (PTB7, PTC19, PTC20) and match input.raw_keys on the radio; the digit pad, RF chain and memory map are still unmeasured. The hardware page has that state and the stock-image facts. The owner verified a full factory backup and restore and authorised test flashing: test images boot with RF transmit disabled and are restored from the stock backup when bring-up fails. |
 <!-- end generated -->
 
 [Planned radios](#planned-radios) lists the radios that aren't built yet.
@@ -970,9 +970,9 @@ A programming cable can hold the line low by itself. Then the flash starts whene
 A UHF/VHF handheld reported by its owner, in bring-up. A boot and debug-link image has run on the radio. The
 programming UART, boot ROM stub route, both flash chips and a factory backup and restore are verified. The stock image
 gives a 160x128 color panel on a GPIOC three-wire bus with ST7735-class commands; RadioFoundry now drives that panel,
-but the wiring has not been checked on the FPC. The keypad, RF path and memory map are still unmeasured, so the build
-finds no keys and keeps transmit disabled. Restore the stock backup if the image does not boot
-([hardware and bring-up state](../spec/hardware-ld6100.md)).
+but the wiring has not been checked on the FPC. PTT1, PTT2 and SK1 work as direct keys. The 12-key digit pad, RF path
+and memory map are still unmeasured, so the build keeps transmit disabled. Restore the stock backup if the image does
+not boot ([hardware and bring-up state](../spec/hardware-ld6100.md)).
 
 ## TYT MD-9600
 

@@ -3,8 +3,9 @@
 // LD6100 data flash: the platform's SPI NOR driver on SPI0, with the chip select measured on the radio
 // (GPIOA18, boards/ld6100/pins.h) and 4 KiB sectors from its SFDP table (docs/spec/hardware-ld6100.md 1.3).
 // The stock configuration records (0x20000-0x93FFF) and the DMR ID database (0xA0000-0x8F2FFF) are read-only
-// here: every area the core may write sits in the erased tail above 0x8F3000. The IO mux and the write path
-// are NOT verified on the radio. If init's probe fails, hrc_flash_spi0.size stays 0 and nothing is stored.
+// here: every area the core may write sits in the erased tail above 0x8F3000. board_early_init restores the
+// SPI0 mux the boot ROM used; the write path is still unverified until a probe on the radio succeeds. If
+// init's probe fails, hrc_flash_spi0.size stays 0 and nothing is stored.
 #include "ld6100.h"
 #include "pins.h"
 #include "platform.h"

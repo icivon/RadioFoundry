@@ -8,8 +8,9 @@
 
 // Data flash select, low = selected. The boot ROM's stub selected GPIOA18 to read this chip (JEDEC C8 40 18),
 // and the idle GPIOA data register read back 0x00040000, bit 18 set. Both observations are on the radio
-// (docs/spec/hardware-ld6100.md 1.3). The SPI bus and its IO mux are the platform's SPI0 defaults: the stub
-// used them without a board profile and the chip answered.
+// (docs/spec/hardware-ld6100.md 1.3). The SPI bus is the platform's SPI0: the stub used it without a board
+// profile and the chip answered. board_early_init clears IO_DIPLEX1 bits 8:3 so those pads are SPI0 again
+// after clock init; CS stays this GPIO.
 #define PIN_FLASH_CS		0x12
 
 // Display: ST7735-class panel on a software 3-wire bus on GPIOC (read from the stock image, not measured with a
@@ -20,5 +21,11 @@
 #define PIN_LCD_SCL		0x44	// PTC4 / global pin 68: serial clock
 #define PIN_LCD_SDA		0x45	// PTC5 / global pin 69: serial data
 #define PIN_LCD_DC		0x46	// PTC6 / global pin 70: command (low) / data (high)
+
+// Direct keys, idle high, pressed low. One labelled high-to-low each in 6100/gpio-key-watch-3.json
+// (docs/spec/hardware-ld6100.md 3.1). Do not treat PTA15, PTA18 or PTC2-6 as key lines.
+#define PIN_PTT1		0x27	// PTB7 / global pin 39
+#define PIN_PTT2		0x53	// PTC19 / global pin 83
+#define PIN_SK1			0x54	// PTC20 / global pin 84
 
 #endif

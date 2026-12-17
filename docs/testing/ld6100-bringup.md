@@ -4,9 +4,11 @@
 # LD6100 bring-up checklist
 
 This is the order for the first RadioFoundry image on an LD6100 (`make BOARD=ld6100`), what each step proves, and what
-to change when it fails. A boot and debug-link image ran on 2026-12-16; the display driver added after that run is
-untested on the radio. The serial and flash facts below were measured on the radio in 2026-12-09 sessions through the
-chip's own boot ROM; step 3 is the next hardware gate.
+to change when it fails. A boot and debug-link image ran on 2026-12-16. A later image (2026-12-17) restored the boot
+ROM's SPI0 mux in `board_early_init`, probed the data flash again, and closed the chip and settings HIL failures of
+section 2. The panel shows content. PTT1, PTT2 and SK1 are measured and work in the image; the 12-key digit pad is
+still unmeasured. The serial and flash facts below were measured on the radio in 2026-12-09 sessions through the
+chip's own boot ROM. The digit pad is the next hardware gate.
 
 Hardware facts: [hardware-ld6100.md](../spec/hardware-ld6100.md), especially 1.2 (serial) and 1.3 (boot ROM, flash
 layout). The feature checklist is `tools/bringup.py list --radio ld6100`; runs are recorded with
@@ -25,7 +27,7 @@ These steps were done on the radio and need no repeat before the image exists. T
 | Program flash and its map | 2 MiB JEDEC `C8 40 15`, XIP at 0x0300_0000; SFDP 4 KiB sectors | Boot flag at 0 names 0x0300_1000; the application region begins at 0x0300_C000, the IAPTool address and this board's `APP_BASE` |
 | Data flash and its select | 16 MiB JEDEC `C8 40 18` on SPI0, GPIOA18 select, 4 KiB sectors, status register `00` | Configuration records below 0x94000, a DMR ID database at 0xA0000–0x8F2FFF, and an erased tail from 0x8F3000. `boards/ld6100/pins.h` and `flash_ld6100.c` use those facts |
 | SRAM and the unmapped windows | Read through the stub, one window at a time | Main SRAM to 0x0005_7FFF, system SRAM to 0x1800_7FFF, both the platform's sizes. Reads at 0x0100_0000 and 0x0200_0000 stop the CPU, so do not probe them again |
-| Keys | A 90 s passive watch of the three GPIO data registers while the owner pressed every key | No bit changed: the stub drives no scan lines and the ports have no pull-ups. The key map still needs a firmware scan or an electrical measurement |
+| Keys | Stub: 90 s watch of GPIO_DR while every key was pressed. RadioFoundry: `6100/gpio_key_watch.py` on GPIO_EXT, then the keymap image | Stub DR did not move. GPIO_EXT did. Third labelled file (`6100/gpio-key-watch-3.json`): PTT1 PTB7, PTT2 PTC19, SK1 PTC20, idle high / pressed low. After flashing that map (`156a6a8d-dirty`, sha256 `4214d27826a56bf043d45bc10e4fa0d36af7b784d8a8b6eb84bc7e0be633e1da`), `input.raw_keys` was `0x3` on PTT1, `0x5` on PTT2, `0x8` on SK1, and `0` on release. Digit pad: no unmasked high-to-low and no extra bits. Digit pad still needs a driven scan |
 
 ## 1. Before the first image
 
@@ -69,17 +71,27 @@ the same `2C 11 01 C0` prefix stubtool uses to detect a RadioFoundry first stage
 | `... diag` shows the data flash's JEDEC `C8 40 18` | SPI0 init, chip select, IO mux | Pass: `support` reports `hw.flash=C84018`; `settings.saves=1, failures=0` confirms a real settings write |
 | `... view` has a live radio and UI | radio core and the then-placeholder display | Pass: `ui.screen=home`, FM channel `Simplex 145.500` 145.50000 IDLE, `codeplug=builtin`. This result predates the ST7735 display driver; the panel path is still untested on the FPC |
 
-The HIL bring-up run recorded `docs/testing/results/ld6100/20261216-130817-4653a2bd.json`: 14 passed, 13 skipped
-(transmit and bench tests correctly skipped without `--allow-rf` / numpy), 3 failed. The failures are open adaptation
-items, not boot failures: `test_soc_register_matches_read_mem` (the C-SKY platform has no INFO_CHIP command —
-`rfoundry_debug.py chip` reports "no ID or option byte registers"); `test_settings_saved` and `test_storage_region`
-(the settings area at `0x900000` is reported as `region=none` / `settings.load=ram`: the foreign-region guard has not
-been claimed for this board). Resolve those before recording `settings_store` as working.
+The first HIL bring-up run recorded `docs/testing/results/ld6100/20261216-130817-4653a2bd.json`: 14 passed, 13 skipped
+(transmit and bench tests correctly skipped without `--allow-rf` / numpy), 3 failed. Those failures were a later
+SPI0 mux miss, not boot failures: an image that left `board_early_init` empty had `IO_DIPLEX1 = 0xFFEFFFFF` (bits 8:3
+set, SPI0 pads as GPIO), so `hw.flash=-`, `chip` was unavailable, `region=none` and `settings.load=ram`.
 
-## 3. Display written, keys still closed
+A 2026-12-17 image (`156a6a8d-dirty`, sha256 `16e14bb00f88a952b0cb52bce243864433467cd247440eb6a8fb24eba6fc4894`)
+clears only `IO_DIPLEX1` bits 8:3 in `board_early_init`. On the radio after that write: `IO_DIPLEX1 = 0xFFEFFE07`
+(the boot ROM measurement), `support` `hw.flash=C84018`, `chip` reports the data-flash UID, `storage info` `region=ours`
+at `0x900000` / `0x908000`, and `settings.load=loaded`. The foreign-region guard already treated the tail as ours
+(blank or holding this firmware's records), so nothing was claimed. `test_settings_saved` then wrote there
+(`settings.saves` 0 to 2, `failures=0`). The targeted HIL run is
+`docs/testing/results/ld6100/20261217-122052-156a6a8d.json`: `test_soc_register_matches_read_mem`,
+`test_settings_saved` and `test_storage_region` passed. `debuglink` and `settings_store` stay partial because
+`test_settings_survive_restart` needs `--allow-reboot` and `test_tx_limit` needs `--allow-rf`. Do not transmit
+without the owner's authorization and a dummy load.
 
-The data flash can be read. The panel path is written from stock-image facts; neither the panel nor the keypad has
-been measured on this radio's FPC.
+## 3. Display written; three direct keys checked on the radio
+
+The data flash can be read and the settings ring at `0x900000` is in use. The panel path is written from stock-image
+facts and now shows content on the radio. PTT1, PTT2 and SK1 are in the image and match `input.raw_keys` on the radio.
+The 12-key digit pad still has no GPIO_EXT high-to-low without a driven scan.
 
 1. **Display (written, untested)**: `display_ld6100.c` drives the stock image's GPIOC three-wire bus with the shared
    ST7735 type-0 path at 160x128 and 4 bpp (hardware-ld6100.md 2.4, 3.2). `ld6100DisplayTest` and `st7735Test` cover
@@ -88,13 +100,17 @@ been measured on this radio's FPC.
    solid colors, corner markers and a grid; verify orientation, RGB order, offsets, reset, partial rows and backlight.
    One E0 gamma byte differs from the shared type-0 table, so color needs a visual review. Keep any fix in
    `boards/ld6100/` unless another board needs the same driver change.
-2. **Keys**: measure the matrix or direct GPIO wiring, then add the pins to `pins.h`, the scan to `input_ld6100.c`
-   and the logical actions to `board.c`. Run the UI flows and `tools/svg_keys.py check ld6100` once the drawing exists.
+2. **Keys (three direct inputs checked 2026-12-17)**: this radio has PTT1, PTT2 and SK1, not a second side key. The
+   third labelled capture maps those three to PTB7, PTC19 and PTC20
+   ([LD6100-keyboard-scan.md](../../6100/LD6100-keyboard-scan.md)). `input_ld6100.c` reads them as idle-high inputs;
+   both PTT pads share `ACT_PTT`. On the radio after that write: PTT1 `input.raw_keys=0x3`, PTT2 `0x5`, SK1 `0x8`,
+   idle `0`. The digit pad still needs a driven scan or an electrical check. Keep RF transmit disabled.
 
 ## 4. After the first boot
 
-1. Settings and codeplug reads in the erased data-flash tail (0x900000–0xE00000): check the foreign-region guard
-   against the stock records at 0x20000–0x93FFF and the ID database at 0xA0000–0x8F2FFF.
+1. The settings ring at 0x900000 is ours and has taken a save (section 2). A restart check still needs
+   `--allow-reboot` (`test_settings_survive_restart`). The stock records at 0x20000–0x93FFF and the ID database at
+   0xA0000–0x8F2FFF stay below the write floor; do not lower that floor.
 2. FM receive, then FM transmit into a dummy load. The FD6818's variant, bus and register profile are unmeasured.
 3. DMR modem and codec receive, then transmit, checked on the SDR bench. The codec is located and its local merge route
    is written ([codec-ld6100.md](../spec/codec-ld6100.md)); put the owner's program flash read in ignored `codecs/`,
@@ -102,9 +118,9 @@ been measured on this radio's FPC.
    off by default until that path has run on the radio.
 4. The stock codeplug format is not mapped. Writing a native converter needs reads taken before and after single
    changes in the stock menu, compared with `dmrconf decode` of the same codeplug ([CLEANROOM.md](../CLEANROOM.md)).
-5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- --radio-port <port>`. The boot and
-   debug-link features above were recorded on 2026-12-16; the settings and chip-register failures in section 2 are
-   the next items to close.
+5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- --radio-port <port>`. The chip and
+   settings HIL items of section 2 closed on 2026-12-17; the three direct keys of section 3 closed the same day. The
+   digit pad is next.
 
 The boot ROM stub write path and the factory restore are both verified on this radio, and the owner authorised test
 flashing, so writing a bring-up image through the stub is supported. Keep a verified stock backup before every write.

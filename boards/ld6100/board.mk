@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # LD6100 (handheld): HR_C7000 SoC (C-SKY CK803S + DMR modem) + an FD6818 RF chip, per the owner's teardown
-# (docs/spec/hardware-ld6100.md). Bring-up skeleton: the display controller, the keypad wiring, the RF profile and
-# the flash roles are not measured yet, so the first image is receive-only with transmit disabled. The owner verified
+# (docs/spec/hardware-ld6100.md). Bring-up skeleton: the display path is written but untested on the FPC; PTT1, PTT2
+# and SK1 are direct GPIO inputs, the digit pad, the RF profile and the flash roles are not measured yet, so the first
+# image is receive-only with transmit disabled. The owner verified
 # a factory backup and restore and authorised test flashing through the boot ROM stub (see board.toml [flash.stub]).
 # The PC link is assumed to be the programming cable's UART0; the cable's interface is reported to match another
 # radio's, which the report alone does not prove (platform/hrc7000/uart.c)

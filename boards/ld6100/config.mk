@@ -4,7 +4,7 @@
 # bus and is written but untested on the radio's FPC (docs/spec/hardware-ld6100.md 3.2); the keypad wiring, RF profile,
 # flash roles and calibration are still unmeasured, so the first image is receive-only with transmit disabled and is
 # written through the boot ROM stub (board.toml [flash.stub]) after a factory backup. The display is a 160x128
-# ST7735-class panel with a 16-color frame buffer, the key scan finds no keys, and the radio stub refuses to tune or
+# ST7735-class panel with a 16-color frame buffer, the key scan reads PTT1/PTT2/SK1 only, and the radio stub refuses to tune or
 # transmit. What the hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably
 # lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
 # No codec source is known for this radio yet (docs/spec/hardware-ld6100.md 2): no codec can be merged, so DMR voice
@@ -23,8 +23,8 @@ CONFIG_VOX ?= n
 CONFIG_FONT_XL ?= n
 CONFIG_FONT_AA ?= n
 CONFIG_LANG_ES ?= y
-# No key map yet: the keypad wiring is not measured (docs/spec/hardware-ld6100.md 3.1), so nothing types a frequency
-# or a digit, and the screens a user reaches through menus can't be reached
+# Direct PTT and SK1 are mapped; the 12-key digit pad is not (docs/spec/hardware-ld6100.md 3.1), so nothing types a
+# frequency or a digit, and the screens a user reaches through menus can't be reached
 CONFIG_UI_SETTINGS ?= n
 CONFIG_CHANNEL_LIST ?= n
 CONFIG_DMR_SMS ?= n
@@ -61,19 +61,19 @@ BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, the 25Q128/25Q16 
 # What the hardware can do but this radio's driver or glue doesn't yet, the same way: off by default, and off in ci's
 # maximal configuration too
 BOARD_NOT_WRITTEN += BENCH_DIAG	# bench diagnostics aren't written: no board.audio_tap yet (docs/spec/hardware-ld6100.md 2.3)
-BOARD_NOT_WRITTEN += UI_SETTINGS	# no key map yet: the key wiring isn't measured (docs/spec/hardware-ld6100.md 3.1)
-BOARD_NOT_WRITTEN += CHANNEL_LIST	# no key map yet (above)
-BOARD_NOT_WRITTEN += CHANNEL_EDIT	# no key map yet (above)
-BOARD_NOT_WRITTEN += ZONE_EDIT	# no key map yet (above)
-BOARD_NOT_WRITTEN += CONTACT_EDIT	# no key map yet (above)
-BOARD_NOT_WRITTEN += DMR_SMS	# no key map yet (above): text messages can't be read or written
+BOARD_NOT_WRITTEN += UI_SETTINGS	# no digit pad yet: the keypad matrix isn't measured (docs/spec/hardware-ld6100.md 3.1)
+BOARD_NOT_WRITTEN += CHANNEL_LIST	# no digit pad yet (above)
+BOARD_NOT_WRITTEN += CHANNEL_EDIT	# no digit pad yet (above)
+BOARD_NOT_WRITTEN += ZONE_EDIT	# no digit pad yet (above)
+BOARD_NOT_WRITTEN += CONTACT_EDIT	# no digit pad yet (above)
+BOARD_NOT_WRITTEN += DMR_SMS	# no digit pad yet (above): text messages can't be read or written
 BOARD_NOT_WRITTEN += DMR_TMS	# the TMS format of text messages (above)
-BOARD_NOT_WRITTEN += ZONE_SHARE	# no key map yet (above): an offered zone can't be shown or accepted
-BOARD_NOT_WRITTEN += DIAG	# no key map yet (above): the diagnostics page is a screen
-BOARD_NOT_WRITTEN += CRASH_SCREEN	# no key map yet (above); the debug link reads the crash log
-BOARD_NOT_WRITTEN += VFO	# no key map yet (above): no digits to type a frequency; the stock build has a 12-key digit pad (docs/spec/hardware-ld6100.md 2.3)
-BOARD_NOT_WRITTEN += DUAL_WATCH	# no key map yet (above): channel B can't be picked
-BOARD_NOT_WRITTEN += DTMF	# no key map yet (above): the 12-key digit pad is unmeasured (docs/spec/hardware-ld6100.md 2.3)
+BOARD_NOT_WRITTEN += ZONE_SHARE	# no digit pad yet (above): an offered zone can't be shown or accepted
+BOARD_NOT_WRITTEN += DIAG	# no digit pad yet (above): the diagnostics page is a screen
+BOARD_NOT_WRITTEN += CRASH_SCREEN	# no digit pad yet (above); the debug link reads the crash log
+BOARD_NOT_WRITTEN += VFO	# no digit pad yet (above): no digits to type a frequency; the stock build has a 12-key digit pad (docs/spec/hardware-ld6100.md 2.3)
+BOARD_NOT_WRITTEN += DUAL_WATCH	# no digit pad yet (above): channel B can't be picked
+BOARD_NOT_WRITTEN += DTMF	# no digit pad yet (above): the 12-key digit pad is unmeasured (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += AM_RX	# the FD6818's AM receive path is untested on this radio
 BOARD_NOT_WRITTEN += RX_EXT	# the FD6818 band table isn't verified on this radio
 BOARD_NOT_WRITTEN += REF_TRIM	# the reference trim isn't measured (no hal_radio_t.ref_trim hook yet)
