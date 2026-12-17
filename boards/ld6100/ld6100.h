@@ -9,7 +9,8 @@
 #include "board.h"
 #include "hal_flash.h"
 
-// The bring-up placeholder interfaces (no hardware is driven: docs/spec/hardware-ld6100.md 4)
+// Board interfaces. The display drives the stock-image GPIOC path but is untested on the FPC
+// (docs/spec/hardware-ld6100.md 3.2); input, radio and power remain bring-up placeholders (section 4).
 extern const hal_display_t ld6100_display;
 extern const hal_input_t ld6100_input;
 extern const hal_radio_t ld6100_radio;

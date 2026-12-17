@@ -4,8 +4,9 @@
 # LD6100 bring-up checklist
 
 This is the order for the first RadioFoundry image on an LD6100 (`make BOARD=ld6100`), what each step proves, and what
-to change when it fails. No RadioFoundry image has run on this radio. The serial and flash facts below were measured
-on the radio in 2026-12-09 sessions through the chip's own boot ROM; everything from step 1 on is a plan.
+to change when it fails. A boot and debug-link image ran on 2026-12-16; the display driver added after that run is
+untested on the radio. The serial and flash facts below were measured on the radio in 2026-12-09 sessions through the
+chip's own boot ROM; step 3 is the next hardware gate.
 
 Hardware facts: [hardware-ld6100.md](../spec/hardware-ld6100.md), especially 1.2 (serial) and 1.3 (boot ROM, flash
 layout). The feature checklist is `tools/bringup.py list --radio ld6100`; runs are recorded with
@@ -66,7 +67,7 @@ the same `2C 11 01 C0` prefix stubtool uses to detect a RadioFoundry first stage
 | The board does not power off or drive RF | `board_rf_safe()` and the `tx = false` band table | Pass: `diag` reports `tx 0ms`, no transmit |
 | `tools/rfoundry_debug.py --port COM4 version` answers | UART0 host link and the debug link on the programming cable | Pass: `pong in 7.3 ms`; `board=LD6100`, `git=4653a2bd-dirty`, matching image sha256 |
 | `... diag` shows the data flash's JEDEC `C8 40 18` | SPI0 init, chip select, IO mux | Pass: `support` reports `hw.flash=C84018`; `settings.saves=1, failures=0` confirms a real settings write |
-| `... view` has a live radio and UI | radio core and the placeholder display | Pass: `ui.screen=home`, FM channel `Simplex 145.500` 145.50000 IDLE, `codeplug=builtin` |
+| `... view` has a live radio and UI | radio core and the then-placeholder display | Pass: `ui.screen=home`, FM channel `Simplex 145.500` 145.50000 IDLE, `codeplug=builtin`. This result predates the ST7735 display driver; the panel path is still untested on the FPC |
 
 The HIL bring-up run recorded `docs/testing/results/ld6100/20261216-130817-4653a2bd.json`: 14 passed, 13 skipped
 (transmit and bench tests correctly skipped without `--allow-rf` / numpy), 3 failed. The failures are open adaptation
@@ -75,14 +76,18 @@ items, not boot failures: `test_soc_register_matches_read_mem` (the C-SKY platfo
 (the settings area at `0x900000` is reported as `region=none` / `settings.load=ram`: the foreign-region guard has not
 been claimed for this board). Resolve those before recording `settings_store` as working.
 
-## 3. Display and keys: the two gates still closed
+## 3. Display written, keys still closed
 
-The data flash can be read; nothing on the panel or keypad has been measured.
+The data flash can be read. The panel path is written from stock-image facts; neither the panel nor the keypad has
+been measured on this radio's FPC.
 
-1. **Panel controller**: photograph both sides of the panel and the `SLM680G` package, identify the controller from a
-   public datasheet, and trace the FPC pins with continuity measurements. Only then choose a driver from
-   `drivers/display/` and replace the 128x64 mono placeholder in `display_ld6100.c` / `board.mk`. The stock image's
-   resource pointers name a 0x0100_0000 segment that the boot ROM does not map, so the font location is still open.
+1. **Display (written, untested)**: `display_ld6100.c` drives the stock image's GPIOC three-wire bus with the shared
+   ST7735 type-0 path at 160x128 and 4 bpp (hardware-ld6100.md 2.4, 3.2). `ld6100DisplayTest` and `st7735Test` cover
+   the byte sequence and the shared driver without hardware. Before the first display image: check continuity from
+   PTC2–PTC6 and the backlight pin, then watch the bus with a high-impedance analyzer. With RF transmit disabled, draw
+   solid colors, corner markers and a grid; verify orientation, RGB order, offsets, reset, partial rows and backlight.
+   One E0 gamma byte differs from the shared type-0 table, so color needs a visual review. Keep any fix in
+   `boards/ld6100/` unless another board needs the same driver change.
 2. **Keys**: measure the matrix or direct GPIO wiring, then add the pins to `pins.h`, the scan to `input_ld6100.c`
    and the logical actions to `board.c`. Run the UI flows and `tools/svg_keys.py check ld6100` once the drawing exists.
 

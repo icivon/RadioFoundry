@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
-# LD6100 feature defaults (config/features.mk lists them all). Bring-up skeleton
-# (docs/spec/hardware-ld6100.md 4): the display controller, the keypad wiring, the RF profile, the flash roles and the
-# calibration are not measured yet, so the first image is receive-only with transmit disabled and is written through
-# the boot ROM stub (board.toml [flash.stub]) after a factory backup. The bring-up display is a 128x64 mono
-# placeholder (display_ld6100.c), the key scan finds no keys, and the radio stub refuses to tune or transmit. What the
-# hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably lacks is in
-# BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
+# LD6100 feature defaults (config/features.mk lists them all). The display path comes from the stock image's GPIOC
+# bus and is written but untested on the radio's FPC (docs/spec/hardware-ld6100.md 3.2); the keypad wiring, RF profile,
+# flash roles and calibration are still unmeasured, so the first image is receive-only with transmit disabled and is
+# written through the boot ROM stub (board.toml [flash.stub]) after a factory backup. The display is a 160x128
+# ST7735-class panel with a 16-color frame buffer, the key scan finds no keys, and the radio stub refuses to tune or
+# transmit. What the hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably
+# lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
 # No codec source is known for this radio yet (docs/spec/hardware-ld6100.md 2): no codec can be merged, so DMR voice
 # has nowhere to come from. The maximal build (tools/ci.sh) still builds DMR with the platform's modem glue for the
 # compile check
@@ -17,13 +17,12 @@ BOARD_REQUIRED := FM
 CONFIG_NET_USRP ?= n
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
-# The bring-up image draws on the 128x64 mono placeholder, not the radio's panel: a color TFT driven RGB565,
-# 128x160 portrait-native per the owner's stock-image analysis (hardware-ld6100.md 2.3), whose controller is
-# unidentified, so no color driver exists yet
+# The stock image's 160x128 color panel is now driven through the shared ST7735 driver and a 4 bpp frame buffer,
+# but the wiring has not been checked on the FPC (docs/spec/hardware-ld6100.md 3.2). Antialiased text works on a
+# color panel and stays off by default; FONT_XL is for panels 240 px and wider, so this panel cannot show it.
 CONFIG_FONT_XL ?= n
-CONFIG_UI_COLOR ?= n
 CONFIG_FONT_AA ?= n
-CONFIG_LANG_ES ?= n
+CONFIG_LANG_ES ?= y
 # No key map yet: the keypad wiring is not measured (docs/spec/hardware-ld6100.md 3.1), so nothing types a frequency
 # or a digit, and the screens a user reaches through menus can't be reached
 CONFIG_UI_SETTINGS ?= n
@@ -55,21 +54,13 @@ CONFIG_BENCH_DIAG ?= n
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off. USB and
 # USB_NETWORK are in the platform's list
+BOARD_UNSUPPORTED += FONT_XL	# the 160x128 panel is too small for the 16x32 font (it is for 240 px and wider)
 BOARD_UNSUPPORTED += GPS	# no GPS module is populated (docs/spec/hardware-ld6100.md, "GPS")
 BOARD_UNSUPPORTED += GPS_SKY	# no GPS module (above)
 BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, the 25Q128/25Q16 packages (docs/spec/hardware-ld6100.md)
 # What the hardware can do but this radio's driver or glue doesn't yet, the same way: off by default, and off in ci's
 # maximal configuration too
-BOARD_NOT_WRITTEN += FONT_XL	# no display driver yet: the bring-up image draws on the 128x64 mono placeholder (docs/spec/hardware-ld6100.md 3.2)
-BOARD_NOT_WRITTEN += FONT_AA	# the placeholder panel is mono (above)
-BOARD_NOT_WRITTEN += UI_COLOR	# the display controller isn't identified, so no color display driver yet (docs/spec/hardware-ld6100.md 3.2)
-BOARD_NOT_WRITTEN += LANG_ES	# the display isn't brought up; the translated screens are reviewed on the real panel
-BOARD_NOT_WRITTEN += LANG_IT	# the display isn't brought up (above)
-BOARD_NOT_WRITTEN += LANG_ZH	# the placeholder is a 128x64 layout, too short for the 16 px line a CJK glyph needs (docs/spec/ui.md 2)
-BOARD_NOT_WRITTEN += LANG_DEFAULT_ES	# needs LANG_ES
-BOARD_NOT_WRITTEN += LANG_DEFAULT_IT	# needs LANG_IT
-BOARD_NOT_WRITTEN += LANG_DEFAULT_ZH	# needs LANG_ZH
-BOARD_NOT_WRITTEN += BENCH_DIAG	# bench diagnostics aren't written: no board.audio_tap yet, and the backlight wiring isn't measured (docs/spec/hardware-ld6100.md 2.3)
+BOARD_NOT_WRITTEN += BENCH_DIAG	# bench diagnostics aren't written: no board.audio_tap yet (docs/spec/hardware-ld6100.md 2.3)
 BOARD_NOT_WRITTEN += UI_SETTINGS	# no key map yet: the key wiring isn't measured (docs/spec/hardware-ld6100.md 3.1)
 BOARD_NOT_WRITTEN += CHANNEL_LIST	# no key map yet (above)
 BOARD_NOT_WRITTEN += CHANNEL_EDIT	# no key map yet (above)

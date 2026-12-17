@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// LD6100: board descriptor. Compile-only bring-up skeleton (docs/spec/hardware-ld6100.md 4). The programming UART,
-// the boot ROM stub route and both flash chips are measured (1.2, 1.3); the display controller, the key wiring, the
-// power latch and the RF chain are not, so those interfaces stay placeholders that drive no hardware: the display is
-// a headless 128x64 mono frame buffer, the key scan finds no keys, and the radio refuses to tune or transmit. The data
-// flash is the platform's real SPI0 driver (flash_ld6100.c), with only its erased tail writable. The transmit bands
-// carry tx = false, so the core refuses to transmit even if the stub one day could: the first image on the radio must
-// have RF transmit disabled, and board_rf_safe() keeps it off.
+// LD6100: board descriptor. The programming UART, the boot ROM stub route and both flash chips are measured
+// (docs/spec/hardware-ld6100.md 1.2, 1.3). The display is a 160x128 ST7735-class panel driven through GPIOC from stock
+// image facts but untested on the FPC (3.2); the key wiring, power latch and RF chain are still unmeasured, so the key
+// scan finds no keys and the radio refuses to tune or transmit. The data flash is the platform's real SPI0 driver
+// (flash_ld6100.c), with only its erased tail writable. The transmit bands carry tx = false, so the core refuses to
+// transmit even if the stub one day could: the first image on the radio must have RF transmit disabled, and
+// board_rf_safe() keeps it off.
 #include "board.h"
 #include "config.h"
 #include "ld6100.h"

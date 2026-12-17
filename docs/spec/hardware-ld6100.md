@@ -3,11 +3,11 @@
 
 # LD6100 preliminary feasibility research
 
-Status: preliminary research, updated 2026-12-09. This is not a complete hardware specification or a supported-radio
-claim. It records the supplied firmware's identity, the owner's teardown observations, the owner's static analysis of
-a stock image (section 2.3), and two sessions on the radio: the serial facts (section 1.2) and the boot ROM route with
-the two flash reads (section 1.3). The physical observations have not yet been checked against schematics or pin
-measurements; the serial and flash facts of sections 1.2 and 1.3 were measured on the radio.
+Status: preliminary research, updated 2026-12-17. This is not a complete hardware specification or a supported-radio
+claim. It records the supplied firmware's identity, the owner's teardown observations, hardware facts extracted from a
+local stock image (sections 2.3 and 3.2), and two sessions on the radio: the serial facts (section 1.2) and the boot
+ROM route with the two flash reads (section 1.3). The panel path in section 3.2 is a stock-image fact, not an FPC
+measurement; the serial and flash facts of sections 1.2 and 1.3 were measured on the radio.
 
 ## 1. Finding
 
@@ -24,8 +24,8 @@ display and input abstractions once their hardware interfaces are known. UHF/VHF
 
 The owner's observations also identify two 8-pin flash packages, marked `25Q128ESIG` and `25Q16ESIG` (one `1`/`I`
 character is unclear), plus other unidentified packages. Their roles are not yet established. The GPS module is not
-populated; its board location may allow a later modification, but it is not a current GPS capability. No LD6100 board,
-registry entry, or bring-up record exists in the current tree.
+populated; its board location may allow a later modification, but it is not a current GPS capability. The tree now has
+an LD6100 board, a registry entry and a bring-up record; the display path is written but untested on the FPC.
 
 ### Owner-reported teardown observations
 
@@ -39,7 +39,7 @@ measurements or confirmed functional assignments.
 | Flash packages | `25Q128ESIG`: SPI, 128 Mbit (16 MiB), rated clock 133 MHz; `25Q16ESIG`: SPI, 16 Mbit (2 MiB), rated clock 133 MHz (owner-provided part information; one marking character may be `1` or `I`). **Measured 2026-12-09:** both read back as GigaDevice SPI NOR, `C8 40 15` (2 MiB) on the program-flash bus and `C8 40 18` (16 MiB) on the data-flash chip select (section 1.3) | Erase geometry, protected/calibration ranges and the actual bus clock; the part markings' suffix and speed grade |
 | Flash backups | Owner reports that both SPI flash chips have been backed up. **Measured 2026-12-09:** a complete read-only read of both chips through the SoC's boot ROM succeeded — 2,097,152 and 16,777,216 bytes, no retries (section 1.3) | A tested restore of either dump, and whether an interrupted or invalid write can still be recovered |
 | Other packages | `5802N` (24-pin), `TDA2822G`, and `SLM680G` beside the display flex | Their roles and connections. `5802N` may be an RDA5802N marking; `TDA2822G` may be an audio amplifier; neither assignment is confirmed |
-| Display | Color, landscape as mounted; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below. The owner's stock-image static analysis (section 2.3) reads the panel as RGB565 color, 128×160 portrait-native (inferred) | Panel controller identity, bus, pinout and initialization; the measured pixel geometry and mounting orientation; whether nearby markings are model/date codes |
+| Display | Color, landscape as mounted; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below. The local stock image drives a 160×128 landscape panel on a GPIOC three-wire bus with an ST7735-class command set (section 3.2) | Controller identity and panel datasheet; FPC pinout and bus measurements; whether nearby markings are model/date codes |
 | Controls | Numeric keys and function keys. The stock-image analysis (section 2.3) adds: a 12-key digit pad, double PTT, keypad vs side-key lock groups, and integer key values on the debug output | Key matrix/direct GPIO wiring, key labels and mapping |
 | Bands | UHF and VHF | Exact RX/TX ranges, power levels and band-specific RF paths |
 | Audio | 8-ohm, 2-watt speaker | Amplifier and codec routing, gain, mute and control connections |
@@ -283,9 +283,30 @@ image, B = inferred from structure, C = absent from the image, needs the hardwar
 | RTOS | uC/OS-III; task names include `mmi`, `radio`, `pccom` and `panelcom`, so the panel and keys may sit behind a separate scanner (unconfirmed) | A/B |
 
 The analysis found no panel controller identity, no resolution constant, and no readable key-number enumeration —
-those stay with the verification plan (T1/T2/T4/T5 in section 4.1's questions). The analysis document itself stays
-with the owner; no menu text, string table, font data or key mapping from the image is reproduced here, and no
-implementation derives from the image's structure (section 6).
+those stay with the verification plan (section 4.1). The local image inspected on 2026-12-17 adds the display bus facts
+in section 2.4, but it still does not name a controller. No menu text, string table, font data, key mapping,
+disassembly or vendor command table from either image is reproduced here; the implementation rewrites the bus behavior
+against the shared driver (section 6).
+
+### 2.4 Display path from the local stock image
+
+The local file `OpenDMR_LD6100_UV008V2_LCD180_0x1000.bin` was inspected with the C-SKY binutils in ignored `build/`.
+Its file offset 0 maps to runtime `0x0300_1000`; that mapping applies to this file only. The image stays local. The
+extracted facts are:
+
+| Fact | Value | Evidence |
+|---|---|---|
+| Interface | Software three-wire serial on GPIOC, not the SoC's i8080 LCDC and not SPI2 | A call path that writes GPIOC's data register one bit at a time; no LCDC or SPI display setup on this path |
+| Pins | Reset PTC2, CS PTC3, SCL PTC4, SDA PTC5, D/C PTC6 (global pins 66–70) | Pin setup and whole-port writes in the initialization and byte-out routines |
+| Byte order | MSB first; SDA changes while SCL is low and the rising edge latches it; D/C low is a command, high is data | The byte-out routine's three writes per bit |
+| Window | CASET, RASET and RAMWR around a 160×128 address window | The window routine called before the clear |
+| Initialization | Reset with 2 ms low and 20 ms high, SLPOUT, 120 ms delay, ST7735-class frame/power/gamma registers, COLMOD `0x05` (16 bpp), MADCTL `0xA0`, INVOFF, full-window clear, DISPON | The initialization routine and its literal pools; values checked against the file bytes, not copied into this page |
+| Backlight | PWM0, configuration `0x328`, period `200`, output through `IO_DIPLEX0` bit 17 | The stock backlight setup matches `platform/hrc7000/backlight.c` |
+
+These are firmware facts, not electrical measurements. The panel controller is still unnamed: the command set is
+ST7735-class, but no datasheet ties the flex marking to a controller part. RadioFoundry uses the shared ST7735 type-0
+initialization and a 160×128 4-bpp frame buffer; the extracted E0 gamma table differs from the shared one in one byte,
+so color is a hardware review item. Reuse on this radio is untested until a RadioFoundry image drives the FPC.
 
 The selected first test is a boot/debug-link image with RF transmit disabled. It cannot yet be built as a reliable
 radio-specific test image because the debug UART pins and baud, power-latch behavior, and safe RF-off pins are unknown.
@@ -319,10 +340,11 @@ that it is already compatible. Keep broadcast FM out of the first test image unt
 route are confirmed. No matching `SLM680G` or `TDA2822G` board integration was found; their roles and connections
 remain open.
 
-The display controller and bus are unknown, so a landscape orientation alone does not establish that an existing
-display driver fits. The shared UI/input model should accommodate the keypad, but the board still needs a measured key
-map. GPS support may be kept as an optional future path in the board design, as requested by the owner; do not report
-GPS as a working capability until a module is installed and its power, UART and antenna path are verified.
+The stock image gives a GPIOC serial bus and an ST7735-class command set, but the controller is still unnamed and the
+path is untested on the FPC (section 3.2). The shared UI/input model should accommodate the keypad, but the board still
+needs a measured key map. GPS support may be kept as an optional future path in the board design, as requested by the
+owner; do not report GPS as a working capability until a module is installed and its power, UART and antenna path are
+verified.
 
 ### 3.1 Key layout and count: test and adaptation plan
 
@@ -364,39 +386,25 @@ Adaptation should stay in the narrowest layer:
 The exact LD6100 layout and key map remain unverified. Avoid chord-based shortcuts as a workaround for missing keys
 unless a real usability requirement justifies them: they add ambiguity to PTT, key-lock, and update-entry behavior.
 
-### 3.2 Display identification and bring-up plan
+### 3.2 Display driver state and FPC checks
 
-The reported `ZYE018QQ22-S` flex marking, the landscape mounting, and the nearby `SLM680G` marking do not identify
-the display controller or its bus. The stock-image analysis (section 2.3) narrows the electrical side but not the
-controller: a color TFT driven as RGB565, native portrait 128×160 (inferred, 40,960-byte frame buffer), bitmap-font
-text with no user backlight control. The `SLM680G` package could be part of the panel or its power circuitry; do not
-assume it is the LCD controller without a datasheet or trace evidence. Identify the controller and electrical
-interface before choosing a driver or sending initialization commands.
+The local stock image establishes the bus, pins, byte order, window and geometry (section 2.4).
+`boards/ld6100/display_ld6100.c` now sends that bus through GPIOC and uses the shared
+`drivers/display/st7735` type-0 path with a 160×128, 4-bpp frame buffer and zero address offsets. The controller is
+still unnamed: the command set is ST7735-class, but `SLM680G` is not proven to be the controller. The implementation is
+written but untested; no RadioFoundry image has driven this panel on the FPC yet.
 
-| Step | Evidence / test | Decision |
+| Check | Method | Pass condition |
 |---|---|---|
-| Identify panel and controller | Photograph both sides of the panel/FPC and all nearby IC top markings. Search the exact markings in public panel/controller datasheets or manufacturer documentation. Record active pixel dimensions, supply and logic voltage, and whether the controller is integrated in the glass/FPC | A verified controller and panel datasheet can select a driver family and permitted interface; a flex model string alone is not enough |
-| Trace the interface | With the radio powered off, use continuity measurements to map FPC pins to SoC/power components and identify reset, chip select, command/data, clock/write strobe, data lines, read strobe, and backlight. Check for a serial bus versus 8-bit/16-bit 8080, RGB, or another interface. Use high-impedance probes only for live signals and avoid shorting adjacent FPC pins | Establish pinout, active levels, bus width, read capability, timing and voltage levels before board code is written |
-| Optional ID read | If the confirmed controller and wiring support reads, use its documented ID register after the documented reset sequence and compare the result with the datasheet. Some panels are write-only or return unreliable IDs; a failed read is inconclusive | Accept ID as corroboration, not as the only identification evidence. The project's existing panel-detection path reads DCS IDs where supported and can report an unknown controller when the result is unusable |
-| Passive bus check | A high-impedance logic analyzer on the known bus can confirm whether traffic is serial or parallel and measure signal timing during normal display activity. Do not short pins or inject commands. Use public datasheets to develop the project's own initialization; do not copy undocumented vendor command tables or firmware code | Verify the proposed interface electrically and make sure the SoC pins and bus timing can support it |
-| Minimal display test | In an isolated bring-up build, initialize from the public datasheet and draw solid black/white/red/green/blue screens, then corner markers, a grid and a short text line. Check orientation, RGB/BGR order, address offsets, clipping, reset behavior and color depth | The image is stable, correctly oriented and colored across full-screen and partial-row updates; reset and backlight work independently |
-| UI integration | Implement board bus glue and `hal_display_t` (`width`, `height`, `bpp`, insets, `init`, `flush`/`flush_indexed`, backlight) while reusing a matching generic driver where verified. Add the measured display geometry to the UI simulator/gallery and review all screens at that class | The frame buffer fits the board RAM; UI text and controls fit the visible area and bezel safe area |
+| Host logic | `ld6100DisplayTest` checks the GPIOC byte sequence; `st7735Test` checks the shared driver's indexed rows and windows | Both pass without hardware. They do not prove the FPC wiring |
+| Build and configuration | Build `BOARD=ld6100` and the switch-off matrices, then check the resulting frame buffer with `tools/boards.py` | The build is warning-free and `gfx_problems()` accepts 160×128 at 4 bpp with 10,240 B |
+| Continuity | With the radio powered off, map the FPC pins to PTC2–PTC6 and the backlight pin; check logic levels against the SoC and panel documents | The five bus pins and the backlight match the extracted path before a display image is written |
+| Passive bus check | On a first display image, use a high-impedance logic analyzer on PTC3–PTC6; do not short adjacent pins | MSB-first data, D/C levels, reset and CS timing agree with section 2.4 and the panel document |
+| Visual bring-up | With RF transmit disabled, draw solid colors, corner markers, a grid and a short text line, then a normal UI screen | The image is stable and correctly oriented; RGB order, offsets, clipping, reset, partial rows and backlight are checked. One E0 gamma byte differs from the shared type-0 table, so color needs a visual review |
+| UI integration | Review all screens at the 160×128 4-bpp class in the gallery and on the radio | Text and controls fit the visible area; the gallery and radio agree |
 
-The repository currently has generic `ST7735`/`HX8353`-class drivers for 8080-style and serial buses, and an `ST7789`
-driver for an 8-bit 8080 bus. These are candidates only: matching landscape orientation or pixel dimensions is not
-proof that the controller, bus, init sequence, offsets, color order or inversion match. If LD6100 uses a different
-controller, add a clean-room driver from its public datasheet under `drivers/display/` and keep pin/bus glue in
-`boards/ld6100/`.
-
-The display layer tests are `st7735Test` and `st7789Test` in `tests/host/`; they verify command sequences and pixel
-transfer behavior but cannot validate LD6100 wiring. The radio-specific bring-up must check the actual bus on hardware.
-For a 16-color panel the project can use a 4-bpp indexed frame buffer (`GFX_INDEXED=1`); `GFX_FB_BYTES` and
-`GFX_MAX_ROWS` in `board.mk` must match the measured geometry and fit available RAM. A new UI display class also needs
-a gallery entry and a UI key-map pair in the host flows ([Adding a Radio](../dev/adding-a-radio.md) "The display",
-[Testing](../dev/testing.md) "The UI simulator and the gallery").
-
-These are conditional reuse options, not confirmed LD6100 hardware support. Similar firmware size or a version string
-is not evidence of a shared platform.
+If an FPC check contradicts the stock-image path, keep the fix in `boards/ld6100/` and extend the shared driver only
+when another board needs the same behavior. Do not copy vendor command tables or firmware into the tree.
 
 ## 4. Development readiness and remaining evidence
 
@@ -420,8 +428,8 @@ Before attempting the first on-radio boot, close the following gates:
    first test image must have RF transmit disabled; if that state cannot be guaranteed from the measured wiring, do
    not flash or power the image on the radio.
 4. **Debug and minimum peripherals:** identify the debug UART pins, baud and levels, plus enough clock/SRAM details to
-   bring up the SoC and get a reliable log. Then identify the display and keypad wiring for the first interactive test.
-   The detailed display and key plans are in sections 3.1 and 3.2.
+   bring up the SoC and get a reliable log. The display path is written from the stock image but needs FPC checks; the
+   keypad wiring still needs measurement before the first interactive test. The plans are in sections 3.1 and 3.2.
 5. **Build and validation:** install/check `csky-elf-gcc`, create `boards/ld6100/` with its board descriptor, linker
    memory map and build options, then compile the smallest boot/debug image. Add host tests for any new board-independent
    logic and run the board build and its required switch-off configurations before considering a radio test.
@@ -437,7 +445,7 @@ image feature-complete.
 | Exact model and revision | Radio label, manufacturer, FCC ID or equivalent filing, hardware revision, and the intended supported variant |
 | MCU / SoC and DMR modem | Record a clear HR_C7000 package marking; identify the exact variant, clocks and memory map from public documentation and non-destructive measurements |
 | RF chain | Confirm the FD6818 variant; identify synthesizer, IF and PA parts; establish exact bands, power and receive/transmit paths from public documents or measurements |
-| Display and controls | Identify the `SLM680G` function and panel/controller; measure the pixel geometry and mounting orientation (the stock-image analysis puts it at RGB565, 128×160 portrait-native, inferred); map numeric/function keys, LEDs, power switch and battery sensing. The stock build reports key values as integers on its debug output (section 2.3), which gives the number-to-key table once the UART is up |
+| Display and controls | The stock image gives a 160×128 landscape panel on GPIOC with an ST7735-class command set; confirm that path on the FPC and identify the `SLM680G` function and controller part. Map numeric/function keys, LEDs, power switch and battery sensing. The stock build reports key values as integers on its debug output (section 2.3), which gives the number-to-key table once the UART is up |
 | Memory and calibration | Done: both parts identified by JEDEC and size through the boot ROM (`C8 40 15`, 2 MiB program; `C8 40 18`, 16 MiB data), roles measured, both read in full, and the program flash's layout mapped (section 1.3). The stock image's resources are in the program flash, not in the data flash as on the DM-32, and the data flash holds the codeplug and a large contact database. Open: memory protection, the actual bus clock, erase geometry and the calibration regions |
 | Boot and recovery | Done: SK1 + PTT1 + PTT2 at power-on reaches the factory update mode (black screen, red LED), UART0 runs at 115200 8N1 on the K-head cable, the boot ROM's `02 24 00 03` greeting is seen at every normal power-on, factory backup and restore work, and the boot ROM takes the project's stub, which reads both chips (sections 1.2, 1.3). Open: whether the update-mode loader announces itself (`IAPReady` as the DB25-D's does, [hardware-db25d.md](hardware-db25d.md) 7) and which protocol it speaks — the supplied tool writes and cannot read, so this needs a passive capture of a tool-driven write session (section 2.2); the image format and erase range; and whether the stub route can write, or only read |
 | Safe first boot | Map reset/power-latch and FD6818/PA control wiring, then prove `board_rf_safe()` can keep RF transmit disabled before initialization and through fault/reset paths |
@@ -476,9 +484,10 @@ transmit experiment.
 
 ## 6. Clean-room boundary
 
-This page records hardware facts, not vendor code. Section 2.3's facts come from the owner's static inspection of a
-stock image — strings, tables and byte patterns — and are kept to hardware facts: addresses, formats, geometry and
-behavior. The image and the analysis stay outside the repository; no menu text, string table, font data or key
-mapping from the image is reproduced here, and no implementation derives from the image's structure. Hardware facts
-for the implementation itself must still come from measurements, public datasheets, manuals, and standards, following
+This page records hardware facts, not vendor code. Sections 2.3 and 2.4 come from a local stock image: static
+inspection of strings, tables and byte patterns, and disassembly of the display path. Only hardware facts are kept:
+addresses, formats, geometry, register groups and bus behavior. The image, its analysis, the disassembly and any extracted
+command tables stay outside the repository; no menu text, string table, font data, key mapping or firmware code is
+reproduced here. The board driver rewrites the bus behavior against the shared ST7735 driver. Hardware facts for the
+implementation itself must still be checked against measurements, public datasheets, manuals, and standards, following
 [CLEANROOM.md](../CLEANROOM.md). Do not add the stock image or codec to Git or share them in a report or pull request.

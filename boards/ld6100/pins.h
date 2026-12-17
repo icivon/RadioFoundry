@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// LD6100 pin assignments. Only the data flash's chip select is measured so far; every other pin arrives here,
-// named as the other HR_C7000 boards name theirs, when its wiring is measured and written into the hardware page.
-// The bring-up image is receive-only with transmit disabled (docs/spec/hardware-ld6100.md 4).
+// LD6100 pin assignments. The data flash select is measured on the radio; the display's pins come from the stock
+// image's 3-wire bus (docs/spec/hardware-ld6100.md 1.3, 3.2). Everything else arrives here when its wiring is
+// measured. The bring-up image is receive-only with transmit disabled (docs/spec/hardware-ld6100.md 4).
 #ifndef PINS_H
 #define PINS_H
 
@@ -11,5 +11,14 @@
 // (docs/spec/hardware-ld6100.md 1.3). The SPI bus and its IO mux are the platform's SPI0 defaults: the stub
 // used them without a board profile and the chip answered.
 #define PIN_FLASH_CS		0x12
+
+// Display: ST7735-class panel on a software 3-wire bus on GPIOC (read from the stock image, not measured with a
+// probe). Global pin numbers: bits 2..6 of bank C. CS is active low; reset is active low. The stock image drives
+// reset low for 2 ms at start, SCL idle low and SDA idle high, and keeps CS low across a window or command table.
+#define PIN_LCD_RESET		0x42	// PTC2 / global pin 66: panel reset, low = in reset
+#define PIN_LCD_CS		0x43	// PTC3 / global pin 67: chip select, low = selected
+#define PIN_LCD_SCL		0x44	// PTC4 / global pin 68: serial clock
+#define PIN_LCD_SDA		0x45	// PTC5 / global pin 69: serial data
+#define PIN_LCD_DC		0x46	// PTC6 / global pin 70: command (low) / data (high)
 
 #endif
