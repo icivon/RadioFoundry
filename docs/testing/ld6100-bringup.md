@@ -41,7 +41,8 @@ These steps were done on the radio and need no repeat before the image exists. T
    tools/ci.sh --board ld6100 --steps firmware
    ```
 
-   This machine has no `make` or C compiler, so none of the C changes has been compiled yet. That is the first gate.
+   A later Windows session had no `make` or C compiler, so the FD6818 receive path was not compiled there. Rebuild on a
+   machine with `csky-elf-gcc` before the next radio write.
 3. **Regenerate the registry** after `board.toml` / `board.mk` / `memory.ld` change:
 
    ```
@@ -94,13 +95,13 @@ The data flash can be read and the settings ring at `0x900000` is in use. The pa
 facts and now shows content on the radio. PTT1, PTT2 and SK1 are in the image and match `input.raw_keys` on the radio.
 The 12-key digit pad still has no GPIO_EXT high-to-low without a driven scan.
 
-1. **Display (written, untested)**: `display_ld6100.c` drives the stock image's GPIOC three-wire bus with the shared
-   ST7735 type-0 path at 160x128 and 4 bpp (hardware-ld6100.md 2.4, 3.2). `ld6100DisplayTest` and `st7735Test` cover
-   the byte sequence and the shared driver without hardware. Before the first display image: check continuity from
-   PTC2–PTC6 and the backlight pin, then watch the bus with a high-impedance analyzer. With RF transmit disabled, draw
-   solid colors, corner markers and a grid; verify orientation, RGB order, offsets, reset, partial rows and backlight.
-   One E0 gamma byte differs from the shared type-0 table, so color needs a visual review. Keep any fix in
-   `boards/ld6100/` unless another board needs the same driver change.
+1. **Display (shows content; FPC pinout unmeasured)**: `display_ld6100.c` drives the stock image's GPIOC three-wire bus
+   with the shared ST7735 type-0 path at 160x128 and 4 bpp (hardware-ld6100.md 2.4, 3.2). `ld6100DisplayTest` and
+   `st7735Test` cover the byte sequence and the shared driver without hardware. The panel already shows content. Still
+   open: continuity from PTC2–PTC6 and the backlight pin, then a high-impedance watch of the bus. With RF transmit
+   disabled, draw solid colors, corner markers and a grid; verify orientation, RGB order, offsets, reset, partial rows
+   and backlight. One E0 gamma byte differs from the shared type-0 table, so color needs a visual review. Keep any fix
+   in `boards/ld6100/` unless another board needs the same driver change.
 2. **Keys (three direct inputs checked 2026-12-17)**: this radio has PTT1, PTT2 and SK1, not a second side key. The
    third labelled capture maps those three to PTB7, PTC19 and PTC20
    ([LD6100-keyboard-scan.md](../../6100/LD6100-keyboard-scan.md)). `input_ld6100.c` reads them as idle-high inputs;

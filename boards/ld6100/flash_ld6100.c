@@ -4,8 +4,8 @@
 // (GPIOA18, boards/ld6100/pins.h) and 4 KiB sectors from its SFDP table (docs/spec/hardware-ld6100.md 1.3).
 // The stock configuration records (0x20000-0x93FFF) and the DMR ID database (0xA0000-0x8F2FFF) are read-only
 // here: every area the core may write sits in the erased tail above 0x8F3000. board_early_init restores the
-// SPI0 mux the boot ROM used; the write path is still unverified until a probe on the radio succeeds. If
-// init's probe fails, hrc_flash_spi0.size stays 0 and nothing is stored.
+// SPI0 mux the boot ROM used. A 2026-12-17 image probed the chip (hw.flash=C84018) and stored settings in the
+// 0x900000 ring (ld6100-bringup.md 2). If init's probe fails, hrc_flash_spi0.size stays 0 and nothing is stored.
 #include "ld6100.h"
 #include "pins.h"
 #include "platform.h"

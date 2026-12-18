@@ -3,10 +3,11 @@
 // LD6100 display: a 160x128 color TFT whose controller matches the ST7735-class type-0 init table
 // (drivers/display/st7735), read from the stock image's display path (docs/spec/hardware-ld6100.md 3.2). The stock
 // image bit-bangs a 3-wire serial bus on GPIOC: SCL PTC4, SDA PTC5, D/C PTC6, CS PTC3 and reset PTC2, MSB first,
-// data latched on the clock's rising edge, D/C low for a command and high for data. It is not yet measured on the
-// radio's FPC, so the panel's identity and orientation stay "untested": MADCTL 0xA0 from the stock image is type 0's
-// default, and the panel is driven as 160 columns x 128 rows. The core draws 16 colors into a 4 bpp frame buffer;
-// st7735 expands each row to RGB565 through the palette. The stock image clears 160*128 pixels on init and uses
+// data latched on the clock's rising edge, D/C low for a command and high for data. The panel shows content; the FPC
+// pinout is still unmeasured, so identity, RGB order and the one differing E0 gamma byte stay a visual check. MADCTL
+// 0xA0 from the stock image is type 0's default, and the panel is driven as 160 columns x 128 rows. The core draws 16
+// colors into a 4 bpp frame buffer; st7735 expands each row to RGB565 through the palette. The stock image clears
+// 160*128 pixels on init and uses
 // COLMOD 0x05 (16 bpp) and ST7735-class frame, power and gamma registers; the shared type-0 table is close enough to
 // initialize it, but one gamma byte differs, so color needs a visual check on the FPC.
 #include "ld6100.h"

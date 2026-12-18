@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
 
-# LD6100 preliminary feasibility research
+# LD6100 hardware notes
 
-Status: preliminary research, updated 2026-12-18. This is not a complete hardware specification or a supported-radio
-claim. It records the supplied firmware's identity, the owner's teardown observations, hardware facts extracted from a
-local stock image (sections 2.3, 2.4 and 2.5), and two sessions on the radio: the serial facts (section 1.2) and the
-boot ROM route with the two flash reads (section 1.3). The panel path in section 3.2 is a stock-image fact, not an FPC
-measurement; the serial and flash facts of sections 1.2 and 1.3 were measured on the radio. The FD6818 bus and RF
-enable in section 2.5 are stock-image facts; PA, LNA and TX supply pins are still unmeasured.
+Status: bring-up, updated 2026-12-18. This is not a complete hardware specification or a supported-radio claim. It
+records the supplied firmware's identity, the owner's teardown observations, hardware facts extracted from a local
+stock image (sections 2.3, 2.4 and 2.5), and sessions on the radio: serial and flash (sections 1.2, 1.3), a boot and
+debug-link image (2026-12-16), settings in the data-flash tail (2026-12-17), three direct keys, and a panel that now
+shows content. The FPC pinout is still unmeasured. The FD6818 bus and RF enable in section 2.5 are stock-image facts;
+receive is written, and PA, LNA and TX supply pins are still unmeasured.
 
 ## 1. Finding
 
@@ -17,16 +17,17 @@ firmware starts with `2C 11 01 C0`, matching the application-entry prefix docume
 [hardware-db25d.md](hardware-db25d.md) 2. This is corroborating evidence, not a substitute for the teardown
 observation or a full board map.
 
-Under these observations, the port has a promising reuse path through `platform/hrc7000` and
-`drivers/modem/hrc7000`. The reported FD6818 also has driver code in the repository. Board-specific RF setup, display,
-keypad, audio, flash, boot/update and calibration work remain. The reported color display (RGB565, 128×160
-portrait-native per the stock-image analysis, mounted landscape) and the numeric/function keys can use the shared
-display and input abstractions once their hardware interfaces are known. UHF/VHF operation is also reported.
+Under these observations, the port reuses `platform/hrc7000` and `drivers/modem/hrc7000`. The reported FD6818 also has
+driver code in the repository. Board-specific PA/LNA wiring, the digit pad, audio, calibration and the factory IAP
+protocol remain. The reported color display (RGB565, 128×160 portrait-native per the stock-image analysis, mounted
+landscape) now uses the shared ST7735 path; the 12-key digit pad still needs a measured scan. UHF/VHF operation is
+also reported.
 
 The owner's observations also identify two 8-pin flash packages, marked `25Q128ESIG` and `25Q16ESIG` (one `1`/`I`
-character is unclear), plus other unidentified packages. Their roles are not yet established. The GPS module is not
-populated; its board location may allow a later modification, but it is not a current GPS capability. The tree now has
-an LD6100 board, a registry entry and a bring-up record; the display path is written but untested on the FPC.
+character is unclear), plus other unidentified packages. Their roles are measured: 2 MiB program flash and 16 MiB data
+flash (section 1.3). The GPS module is not populated; its board location may allow a later modification, but it is not
+a current GPS capability. The tree has an LD6100 board, a registry entry and a bring-up record; the display path shows
+content, and the FPC pinout is still unmeasured.
 
 ### Owner-reported teardown observations
 
@@ -37,8 +38,8 @@ measurements or confirmed functional assignments.
 |---|---|---|
 | DMR SoC/modem | HR_C7000 marking observed | Exact package variant, memory map, clock and board connections |
 | RF transceiver | FD6818 marking observed | Exact variant, bus, wiring, RF paths, board-specific register profile and calibration |
-| Flash packages | `25Q128ESIG`: SPI, 128 Mbit (16 MiB), rated clock 133 MHz; `25Q16ESIG`: SPI, 16 Mbit (2 MiB), rated clock 133 MHz (owner-provided part information; one marking character may be `1` or `I`). **Measured 2026-12-09:** both read back as GigaDevice SPI NOR, `C8 40 15` (2 MiB) on the program-flash bus and `C8 40 18` (16 MiB) on the data-flash chip select (section 1.3) | Erase geometry, protected/calibration ranges and the actual bus clock; the part markings' suffix and speed grade |
-| Flash backups | Owner reports that both SPI flash chips have been backed up. **Measured 2026-12-09:** a complete read-only read of both chips through the SoC's boot ROM succeeded — 2,097,152 and 16,777,216 bytes, no retries (section 1.3) | A tested restore of either dump, and whether an interrupted or invalid write can still be recovered |
+| Flash packages | `25Q128ESIG`: SPI, 128 Mbit (16 MiB), rated clock 133 MHz; `25Q16ESIG`: SPI, 16 Mbit (2 MiB), rated clock 133 MHz (owner-provided part information; one marking character may be `1` or `I`). **Measured 2026-12-09:** both read back as GigaDevice SPI NOR, `C8 40 15` (2 MiB) on the program-flash bus and `C8 40 18` (16 MiB) on the data-flash chip select (section 1.3) | Protected/calibration ranges and the actual bus clock; the part markings' suffix and speed grade. SFDP reports 4 KiB sectors on both |
+| Flash backups | Owner reports that both SPI flash chips have been backed up. **Measured 2026-12-09:** a complete read-only read of both chips through the SoC's boot ROM succeeded — 2,097,152 and 16,777,216 bytes, no retries (section 1.3). The owner later verified a full factory restore byte for byte | Whether an interrupted or invalid write can still be recovered without the factory tool |
 | Other packages | `5802N` (24-pin), `TDA2822G`, and `SLM680G` beside the display flex | Their roles and connections. `5802N` may be an RDA5802N marking; `TDA2822G` may be an audio amplifier; neither assignment is confirmed |
 | Display | Color, landscape as mounted; flex marked `ZYE018QQ22-S`, `BCX`, and `2018.06.07`; nearby IC marked `SLM680G` with `2020` below. The local stock image drives a 160×128 landscape panel on a GPIOC three-wire bus with an ST7735-class command set (section 3.2) | Controller identity and panel datasheet; FPC pinout and bus measurements; whether nearby markings are model/date codes |
 | Controls | Numeric keys and function keys. The stock-image analysis (section 2.3) adds: a 12-key digit pad, double PTT, keypad vs side-key lock groups, and integer key values on the debug output. **Owner, 2026-12-17:** this radio has two PTT keys and one side key (SK1). There is no second side key. **Measured 2026-12-17:** PTT1 PTB7, PTT2 PTC19, SK1 PTC20, idle high / pressed low (`6100/gpio-key-watch-3.json`) | Digit-pad matrix or other path: row/column pins, polarity, pull-ups |
@@ -47,8 +48,8 @@ measurements or confirmed functional assignments.
 | GPS | No GPS module populated; a board location is available for a possible later modification | Whether pads, power, UART and antenna path are routed and usable; module compatibility and firmware support |
 | Programming | CH340 USB-serial K-head cable; owner reports holding SK1 + PTT1 + PTT2 while powering on enters software-update mode. The interface/data lines are reported to match the DM-32. **Measured 2026-12-09:** the cable enumerates as a CH340 (VID 0x1A86, PID 0x7523) and carries the radio's UART0 at 115200 8N1; at a normal power-on the cable received the HR_C7000 boot ROM's greeting `02 24 00 03` followed by `00 10 00 03` (the ROM's "no answer in the window, start the firmware" reply), twice and reproducibly (section 1.2) | Exact IAP protocol, key timing and loader identity: the update-mode entry (below) shows the expected black screen and red LED, but a passive 75 s capture at 115200 received no `IAPReady` banner and no other byte, so whether this loader announces itself like the DB25-D's does is still open |
 | IAPTool write profile | `Name=Program`, `Addr=0x0300C000`, `Length=0`, `Select=1`, `IsErase=1`, `Device=MCU_HOST`, `Operate=WRITE` (user-provided) | Meaning of `Length=0`, effective erase range, page size, handshake and checksum |
-| Recovery | Owner reports the original firmware can be restored/flashed with the factory process; **confirmed 2026-12-09** that backup and restore both work on this radio, and that both chips can also be read in full through the boot ROM without the factory tool (section 1.3) | Whether either chip backup was restored and verified byte for byte, and whether recovery survives an interrupted or invalid application write; the project has not tested that |
-| First test image | Boot and debug link only; RF transmit disabled | Debug UART pins/baud, board power behavior and safe RF-off pin state |
+| Recovery | Owner reports the original firmware can be restored/flashed with the factory process; **confirmed 2026-12-09** that backup and restore both work on this radio, and that both chips can also be read in full through the boot ROM without the factory tool (section 1.3). A later restore was verified byte for byte | Whether recovery survives an interrupted or invalid application write without the factory tool |
+| First test image | Boot, debug link, display, three direct keys and an FD6818 receive path; RF transmit disabled. Written through the boot ROM stub (ld6100-bringup.md) | Digit-pad scan, PA/LNA polarity, on-radio RX lock/audio, power latch and LED pins |
 
 ### 1.1 Board identification from teardown photos
 
@@ -130,10 +131,10 @@ and without its write-only limitation of section 1.2 — so a complete stock bac
 flash roles are measured, not inferred: 2 MiB of program flash holding a flag-named first block and the application at
 0x0300_C000, and 16 MiB of data flash holding the configuration and the contact database.
 
-What is still open: whether this route also writes (not attempted — a write needs its own decision and a verified
-restore); whether the 36 KiB block at 0x1000 is a first stage that starts the application at 0xC000 or a second
-application image; what the second flag record means; what the 4.2 KiB area at 0xDCF0D holds; the calibration regions;
-and whether anything protects the first 48 KiB of the program flash.
+What is still open: whether the 36 KiB block at 0x1000 is a first stage that starts the application at 0xC000 or a
+second application image; what the second flag record means; what the 4.2 KiB area at 0xDCF0D holds; the calibration
+regions; and whether anything protects the first 48 KiB of the program flash. The boot ROM stub has since written the
+application (ld6100-bringup.md 2); the factory restore remains the recovery route.
 
 The erase geometry is partly known: both parts report 4 KiB sector erase in SFDP, so a write can work a sector at a
 time, and neither chip's status register blocks writes now. Page size, the erase timing, and whether the stock
@@ -170,7 +171,8 @@ not proof that the zeros are padding or that the image is complete.
 For a size comparison only, the DM-32's HR_C7000 layout places the application at `0x0300C000` and the codec slot at
 `0x030E8000` ([hardware-dm32.md](hardware-dm32.md) 2). That leaves 901,120 bytes for the application. The measured
 program flash has the same application address, `0x0300C000` (flash offset 0xC000, section 1.3), but a 2 MiB chip rather
-than 1 MiB, so the DM-32's slot arithmetic does not carry over: where the LD6100 keeps its codec slot is unknown. That
+than 1 MiB, so the DM-32's slot arithmetic does not carry over. RadioFoundry hosts this radio's codec at
+`0x030E8000..0x03100000` ([codec-ld6100.md](codec-ld6100.md)). That
 the 725,656-byte file would end at `0x030BD298` under the DM-32 boundary is not evidence for any LD6100 boundary, and
 the measured application region is larger (824 KiB) than this file, so the local file and the radio's build are not the
 same image size.
@@ -235,8 +237,9 @@ The reported entry combination is SK1 + PTT1 + PTT2 held while powering on, usin
 IAPTool write profile names the target `MCU_HOST` at `0x0300C000` and requests erase (`IsErase=1`). This independently
 supports `0x0300C000` as the application write address used by the factory tool. `Length=0` does not reveal the
 effective image length or erase extent. The owner reports that the factory process can restore the original firmware;
-the project has not verified that recovery or the precise IAP protocol. A stock-console path, if one exists, needs its
-own confirmed protocol. Before the first RadioFoundry write, confirm the restore procedure and exact loader behavior.
+the owner later verified a full factory restore byte for byte. The precise IAP protocol is still unmeasured. A
+stock-console path, if one exists, needs its own confirmed protocol. The first RadioFoundry write used the boot ROM
+stub, not the factory IAP loader (ld6100-bringup.md 2).
 
 #### Backup feasibility and IAPTool on Ubuntu
 
@@ -258,9 +261,9 @@ not rule out a vendor-provided Windows tool or a copy supplied by the owner. The
 in Chromium on Linux, but there is no LD6100 flasher profile or validated LD6100 protocol yet; it is not currently a
 backup option for this radio.
 
-The two SPI flash capacities make a 2 MiB program flash and 16 MiB data flash a plausible arrangement, but the
-assignment is unconfirmed. The supplied 725,656-byte image fits within 2 MiB; that size fit does not prove which chip
-stores it or the erase geometry. The stated 133 MHz is each flash part's rated maximum, not a measured board clock.
+The two SPI flash capacities are now measured: 2 MiB program flash (`C8 40 15`) and 16 MiB data flash (`C8 40 18`),
+section 1.3. The supplied 725,656-byte image fits within 2 MiB; that size fit is not the measurement. Both parts
+report 4 KiB sector erase in SFDP. The stated 133 MHz is each flash part's rated maximum, not a measured board clock.
 
 ### 2.3 The owner's static analysis of a stock image
 
@@ -307,7 +310,8 @@ extracted facts are:
 These are firmware facts, not electrical measurements. The panel controller is still unnamed: the command set is
 ST7735-class, but no datasheet ties the flex marking to a controller part. RadioFoundry uses the shared ST7735 type-0
 initialization and a 160×128 4-bpp frame buffer; the extracted E0 gamma table differs from the shared one in one byte,
-so color is a hardware review item. Reuse on this radio is untested until a RadioFoundry image drives the FPC.
+so color is a hardware review item. A RadioFoundry image now drives the panel and shows content; the FPC pinout is
+still unmeasured.
 
 ### 2.5 RF path from the local stock image
 
@@ -329,16 +333,14 @@ keying. `tx()` refuses and the board's `tx = false` band table stays off until t
 owner-authorized bench. The stock image's own TX sequence is not evidence that a RadioFoundry image may transmit
 safely.
 
-The selected first test is a boot/debug-link image with RF transmit disabled. It cannot yet be built as a reliable
-radio-specific test image because the debug UART pins and baud, power-latch behavior, and safe RF-off pins are unknown.
-The reported side-key + PTT entry and CH340 cable are a useful starting point, but a verified protocol match is needed
-before the Web flasher can safely write. The likely reuse is the existing HR_C7000 IAP backend plus LD6100-specific
-board metadata and image layout; whether a new first-stage implementation is needed depends on the radio's actual
-loader.
+The first test image is a boot/debug-link build with RF transmit disabled. UART0 at 115200 on the CH340 cable is the
+debug link; `board_rf_safe()` clears PTB25. Power-latch and LED pins are still unknown. The factory IAP loader's
+protocol is still unmeasured, so the Web flasher does not write this radio; the boot ROM stub is the write path
+(`[flash.stub]` in `boards/ld6100/board.toml`). The radio has no first stage (`first_stage = null`); stubtool uses
+`--replace-stage` because the stock application at `0xC000` starts with the same `2C 11 01 C0` prefix.
 
-No LD6100 firmware image or board-specific Web flasher profile has been generated yet. The pin map, memory ownership,
-loader behavior, first-stage requirements and tested recovery route are still gating facts; generating an image before
-those are known would risk a non-booting radio or an unrecoverable write.
+A RadioFoundry image has been written through the stub and has run on the radio (ld6100-bringup.md 2). Keep a verified
+stock backup before every write. The factory IAP protocol, a Web flasher profile and PA/LNA polarity remain open.
 
 ## 3. Reuse paths in RadioFoundry
 
@@ -348,12 +350,12 @@ support in `platform/`. The core should remain radio-independent. See
 
 | If verified on the LD6100 | Likely reuse | Still to verify or implement |
 |---|---|---|
-| HR_C7000 / C-SKY CK803S SoC and modem (owner-reported teardown) | `platform/hrc7000`, `drivers/modem/hrc7000`, and compatible shared drivers | Exact SoC variant and memory; FD6818 bus and exact variant; pin map; display/input/audio; boot path; calibration; on-radio codec-hosting test |
+| HR_C7000 / C-SKY CK803S SoC and modem (owner-reported teardown) | `platform/hrc7000`, `drivers/modem/hrc7000`, and compatible shared drivers | Calibration; PA/LNA pins; digit-pad scan; on-radio RX lock/audio and codec-hosting test |
 | A different SoC, modem, or incompatible peripheral set | Generic core and any individually compatible drivers | New platform and/or drivers; scope cannot be estimated until the chips and interfaces are identified |
 
-The repository has FD6818 driver code under `drivers/rf/fd6818/`, including variants and setup profiles used by other
-boards. This makes RF-driver reuse a reasonable candidate, but does not prove that the LD6100's FD6818 variant, bus,
-register profile, or TX/RX sequence matches an existing board. The actual bus and profile must be established first.
+The repository has FD6818 driver code under `drivers/rf/fd6818/`. The stock image's bus pins and register set match
+`fd6818_variant_default` (section 2.5); RadioFoundry drives that path for receive. PA, LNA, TX supply and drive pins
+are still unmeasured, so transmit stays refused.
 
 The `5802N` marking may identify an RDA5802N broadcast-FM receiver. The repository has an RDA5807M driver; the
 project's [broadcast-radio spec](airband-and-broadcast.md) says it may serve the RDA5802N after a bring-up check, not
@@ -362,10 +364,10 @@ route are confirmed. No matching `SLM680G` or `TDA2822G` board integration was f
 remain open.
 
 The stock image gives a GPIOC serial bus and an ST7735-class command set, but the controller is still unnamed and the
-path is untested on the FPC (section 3.2). The shared UI/input model should accommodate the keypad. Three direct
-keys are mapped and checked on the radio; the 12-key digit pad still needs a measured scan. GPS support may be kept as an optional future path in the board design, as requested by the
-owner; do not report GPS as a working capability until a module is installed and its power, UART and antenna path are
-verified.
+FPC pinout is unmeasured (section 3.2). The shared UI/input model should accommodate the keypad. Three direct keys
+are mapped and checked on the radio; the 12-key digit pad still needs a measured scan. GPS support may be kept as an
+optional future path in the board design, as requested by the owner; do not report GPS as a working capability until a
+module is installed and its power, UART and antenna path are verified.
 
 ### 3.1 Key layout and count: test and adaptation plan
 
@@ -415,8 +417,9 @@ unless a real usability requirement justifies them: they add ambiguity to PTT, k
 The local stock image establishes the bus, pins, byte order, window and geometry (section 2.4).
 `boards/ld6100/display_ld6100.c` now sends that bus through GPIOC and uses the shared
 `drivers/display/st7735` type-0 path with a 160×128, 4-bpp frame buffer and zero address offsets. The controller is
-still unnamed: the command set is ST7735-class, but `SLM680G` is not proven to be the controller. The implementation is
-written but untested; no RadioFoundry image has driven this panel on the FPC yet.
+still unnamed: the command set is ST7735-class, but `SLM680G` is not proven to be the controller. The implementation
+shows content on the radio; the FPC pinout, RGB order, offsets and the one differing E0 gamma byte still need a
+visual and electrical check.
 
 | Check | Method | Pass condition |
 |---|---|---|
@@ -433,30 +436,29 @@ when another board needs the same behavior. Do not copy vendor command tables or
 ## 4. Development readiness and remaining evidence
 
 The reported HR_C7000 makes `platform/hrc7000` the expected starting platform, and the repository already defines its
-C-SKY toolchain as `csky-elf-gcc` ([Building](../dev/building.md)). Board code can begin now as a compile-only skeleton
-and host-testable modules; a successful link is not evidence that the image is safe to flash or will boot on the LD6100.
+C-SKY toolchain as `csky-elf-gcc` ([Building](../dev/building.md)). A boot and debug-link image has run on the radio
+(ld6100-bringup.md 2). A successful link is still not evidence that a later image is safe to flash.
 
-Before attempting the first on-radio boot, close the following gates:
+The first on-radio boot is done. Remaining gates:
 
 1. **Backups and recovery:** the read-only backup is done — both chips in full through the boot ROM, with their JEDEC
    IDs, byte lengths and a per-file SHA-256 recorded locally (section 1.3). Keep the dumps and the vendor image offline
-   and separate, and remember the data flash holds third-party contact data. Still open: a tested **restore**, from
-   either dump, that returns the radio to stock operation after a write.
+   and separate, and remember the data flash holds third-party contact data. The owner verified a full factory restore
+   byte for byte. Still open: whether an interrupted write can be recovered without that factory route.
 2. **Boot and memory map:** the executable flash is now known — the 2 MiB program flash, XIP at 0x0300_0000, flag sector
    at 0, entry `0x0300_1000`, application at 0x0300_C000 (section 1.3), and the stock codec's code and tables
    ([codec-ld6100.md](codec-ld6100.md)). Still open: whether the 36 KiB block at 0x1000 is a first stage for the
-   application or a second image, the erase geometry, and the calibration regions. The dump is not a write input until
-   the format and the erase behavior are established.
-3. **Power-on safe state and RF inhibit:** map the reset/power-latch behavior and the FD6818/PA control pins. Implement
-   `board_rf_safe()` so it leaves the transmitter disabled before normal initialization and in fault/reset paths. The
-   first test image must have RF transmit disabled; if that state cannot be guaranteed from the measured wiring, do
-   not flash or power the image on the radio.
-4. **Debug and minimum peripherals:** identify the debug UART pins, baud and levels, plus enough clock/SRAM details to
-   bring up the SoC and get a reliable log. The display path is written from the stock image but needs FPC checks.
-   PTT1, PTT2 and SK1 are mapped; the digit pad still needs measurement. The plans are in sections 3.1 and 3.2.
-5. **Build and validation:** install/check `csky-elf-gcc`, create `boards/ld6100/` with its board descriptor, linker
-   memory map and build options, then compile the smallest boot/debug image. Add host tests for any new board-independent
-   logic and run the board build and its required switch-off configurations before considering a radio test.
+   application or a second image, and the calibration regions. The dump is not a write input until the format and the
+   erase behavior are established.
+3. **Power-on safe state and RF inhibit:** `board_rf_safe()` clears PTB25 through `hrc_pin_force`. The band table stays
+   `tx = false` and `tx()` refuses. Power-latch, LED and PA/LNA pins are still unmeasured; do not enable transmit until
+   those are known on an owner-authorized dummy-load bench.
+4. **Debug and minimum peripherals:** UART0 at 115200 on the CH340 cable is the debug link. The display path shows
+   content and still needs FPC checks. PTT1, PTT2 and SK1 are mapped; the digit pad still needs measurement. The plans
+   are in sections 3.1 and 3.2.
+5. **Build and validation:** `boards/ld6100/` exists with its board descriptor, linker map and host tests. Rebuild with
+   `csky-elf-gcc` after RF or display changes, and run the board build and its required switch-off configurations
+   before the next radio write.
 
 RF receive/transmit behavior, calibration writing, codec hosting, CPS and Web IAP are later milestones. They are not
 required to prove that the platform starts and the debug link works, and should not be enabled merely to make the first
@@ -471,18 +473,18 @@ image feature-complete.
 | RF chain | Confirm the FD6818 variant; identify synthesizer, IF and PA parts; establish exact bands, power and receive/transmit paths from public documents or measurements |
 | Display and controls | The stock image gives a 160×128 landscape panel on GPIOC with an ST7735-class command set; confirm that path on the FPC and identify the `SLM680G` function and controller part. Map numeric/function keys, LEDs, power switch and battery sensing. The stock build reports key values as integers on its debug output (section 2.3), which gives the number-to-key table once the UART is up |
 | Memory and calibration | Done: both parts identified by JEDEC and size through the boot ROM (`C8 40 15`, 2 MiB program; `C8 40 18`, 16 MiB data), roles measured, both read in full, and the program flash's layout mapped (section 1.3). The stock image's resources are in the program flash, not in the data flash as on the DM-32, and the data flash holds the codeplug and a large contact database. Open: memory protection, the actual bus clock, erase geometry and the calibration regions |
-| Boot and recovery | Done: SK1 + PTT1 + PTT2 at power-on reaches the factory update mode (black screen, red LED), UART0 runs at 115200 8N1 on the K-head cable, the boot ROM's `02 24 00 03` greeting is seen at every normal power-on, factory backup and restore work, and the boot ROM takes the project's stub, which reads both chips (sections 1.2, 1.3). Open: whether the update-mode loader announces itself (`IAPReady` as the DB25-D's does, [hardware-db25d.md](hardware-db25d.md) 7) and which protocol it speaks — the supplied tool writes and cannot read, so this needs a passive capture of a tool-driven write session (section 2.2); the image format and erase range; and whether the stub route can write, or only read |
-| Safe first boot | Map reset/power-latch and FD6818/PA control wiring, then prove `board_rf_safe()` can keep RF transmit disabled before initialization and through fault/reset paths |
+| Boot and recovery | Done: SK1 + PTT1 + PTT2 at power-on reaches the factory update mode (black screen, red LED), UART0 runs at 115200 8N1 on the K-head cable, the boot ROM's `02 24 00 03` greeting is seen at every normal power-on, factory backup and restore work, and the boot ROM takes the project's stub, which reads both chips and writes the application (sections 1.2, 1.3; ld6100-bringup.md 2). Open: whether the update-mode loader announces itself (`IAPReady` as the DB25-D's does, [hardware-db25d.md](hardware-db25d.md) 7) and which protocol it speaks — the supplied tool writes and cannot read, so this needs a passive capture of a tool-driven write session (section 2.2); the image format and erase range |
+| Safe first boot | Done for receive-only images: `board_rf_safe()` clears PTB25, the band table is `tx = false`, and `tx()` refuses. Open: power-latch, LED and PA/LNA pins |
 | GPS option | Check whether the unpopulated module location has connected power, UART, antenna path and suitable pads; do not enable GPS based on the footprint alone |
 | Audio and codec | Audio routing. The local codec is located and its hosting is written ([codec-ld6100.md](codec-ld6100.md)); no codec bytes were committed or shared. Still open: build the merged image and verify voice on the radio |
 | Operating behavior | Owner-authorized measurements on the radio; safe receive tests first and transmit tests only on an appropriate bench setup |
 
 The owner verified a complete factory backup and restore byte for byte and authorised test flashing, so the boot ROM
-stub route is a write path for this board (a `[flash.stub]` profile in `boards/ld6100/board.toml`). Before the first
-write, re-confirm the stock backup is available, and never write based on an image's file size — the stub writes whole
-sectors of the application area only, and the factory restore is the way back. The first image has RF transmit
-disabled (a `tx = false` band table, `tx()` refusing, and `board_rf_safe()` clearing PTB25); receive and debug-link
-checks come before any transmit experiment.
+stub route is a write path for this board (a `[flash.stub]` profile in `boards/ld6100/board.toml`). Before every write,
+re-confirm the stock backup is available, and never write based on an image's file size — the stub writes whole
+sectors of the application area only, and the factory restore is the way back. Images keep RF transmit disabled (a
+`tx = false` band table, `tx()` refusing, and `board_rf_safe()` clearing PTB25); on-radio receive lock and audio come
+before any transmit experiment.
 
 ## 5. Recommended research and bring-up order
 
@@ -491,18 +493,17 @@ checks come before any transmit experiment.
    filing. Revisit the platform choice only if new evidence contradicts the teardown observation.
 2. Identify the SoC, modem, RF parts, memories, display, and buses from markings, public datasheets, and measurements.
    Record unknowns explicitly; do not infer pins or register behavior from vendor code.
-3. Before any write, record and verify the full-chip backups, confirm the K-head loader protocol and SK1 + PTT1 + PTT2
-   entry steps, and test that the original updater can restore stock operation. Do not treat an untested recovery route
-   as proven.
+3. Full-chip backups, the SK1 + PTT1 + PTT2 factory-update entry, and a byte-for-byte factory restore are done. The
+   factory IAP protocol is still unmeasured; do not treat that loader as a write path. Confirm the stock backup before
+   every stub write.
 4. Document reset, boot, recovery, update transport, memory map, calibration, and codec hosting in this hardware page.
    Keep observations and sources separate from hypotheses.
-5. Compare the verified hardware against the reuse paths in section 3. Only then create `boards/ld6100/`, select a
-   platform, and add board-specific files or shared drivers as needed. Put new flash-costing features behind the
-   appropriate `CONFIG_` switches.
-6. Follow the project bring-up sequence: platform start-up and logging; display/input; debug link; flash and
-   calibration; FM receive; FM transmit; DMR and codec; other modes; then CPS and install/update support. Add host tests
-   for new logic and HIL coverage for hardware behavior that can be scripted. See
-   [Adding a Radio](../dev/adding-a-radio.md) and [DM-32UV bring-up](../testing/dm32-bringup.md) for project examples.
+5. `boards/ld6100/` exists on `platform/hrc7000`. Extend the shared drivers for measured wiring; put new flash-costing
+   features behind the appropriate `CONFIG_` switches.
+6. Follow the remaining bring-up sequence: digit pad; on-radio FM receive lock and audio; FM transmit only after PA/LNA
+   polarity is measured; DMR and codec; other modes; then CPS and install/update support. Add host tests for new logic
+   and HIL coverage for hardware behavior that can be scripted. See
+   [Adding a Radio](../dev/adding-a-radio.md) and [LD6100 bring-up](../testing/ld6100-bringup.md).
 7. Do not touch connected radio hardware or transmit without the owner's authorization. RF tests require an
    appropriate dummy load or bench setup and must follow the project's `--allow-rf` safeguards.
 

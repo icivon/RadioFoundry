@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # LD6100 feature defaults (config/features.mk lists them all). The display path comes from the stock image's GPIOC
-# bus and is written but untested on the radio's FPC (docs/spec/hardware-ld6100.md 3.2); the FD6818 bus and RF enable
-# come from the same image (2.5), while the PA/LNA wiring and calibration are still unmeasured. The digit pad is not
-# scanned yet. The boot ROM stub writes the image after a factory backup; transmit stays blocked by the tx = false
-# band table, tx() refusing, and board_rf_safe() clearing PTB25. What the hardware has but no board code covers yet is
-# in BOARD_NOT_WRITTEN; what the radio measurably lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the
-# platform (platform/hrc7000/config.mk)
-# No codec source is known for this radio yet (docs/spec/hardware-ld6100.md 2): no codec can be merged, so DMR voice
-# has nowhere to come from. The maximal build (tools/ci.sh) still builds DMR with the platform's modem glue for the
-# compile check
+# bus and shows content (docs/spec/hardware-ld6100.md 3.2); the FPC pinout is still unmeasured. The FD6818 bus and RF
+# enable come from the same image (2.5), while the PA/LNA wiring and calibration are still unmeasured. The digit pad
+# is not scanned yet. The boot ROM stub writes the image after a factory backup; transmit stays blocked by the tx =
+# false band table, tx() refusing, and board_rf_safe() clearing PTB25. What the hardware has but no board code covers
+# yet is in BOARD_NOT_WRITTEN; what the radio measurably lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow
+# the platform (platform/hrc7000/config.mk)
+# The codec is located in the stock program flash (docs/spec/codec-ld6100.md); merge it from a local dump. Without
+# that dump DMR voice has nowhere to come from. The maximal build (tools/ci.sh) still builds DMR with the platform's
+# modem glue for the compile check
 CONFIG_DMR ?= n
 # DMR needs the codec merged for voice, so FM stays the one mode every configuration needs
 BOARD_REQUIRED := FM

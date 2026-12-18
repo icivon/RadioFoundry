@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// LD6100 pin assignments. The data flash select is measured on the radio; the display's pins come from the stock
-// image's 3-wire bus (docs/spec/hardware-ld6100.md 1.3, 3.2). Everything else arrives here when its wiring is
-// measured. The bring-up image is receive-only with transmit disabled (docs/spec/hardware-ld6100.md 4).
+// LD6100 pin assignments. The data flash select and the three direct keys are measured on the radio; the display
+// and FD6818 pins come from the stock image (docs/spec/hardware-ld6100.md 1.3, 2.5, 3.2). Digit-pad, PA/LNA, power
+// latch and LED pins arrive here when their wiring is measured. The bring-up image is receive-only with transmit
+// disabled (docs/spec/hardware-ld6100.md 4).
 #ifndef PINS_H
 #define PINS_H
 

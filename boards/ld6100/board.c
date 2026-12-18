@@ -2,8 +2,9 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // LD6100: board descriptor. The programming UART, the boot ROM stub route and both flash chips are measured
 // (docs/spec/hardware-ld6100.md 1.2, 1.3). The display is a 160x128 ST7735-class panel driven through GPIOC from stock
-// image facts but untested on the FPC (3.2); the FD6818 bus and RF enable come from the same image (2.5), while the
-// PA/LNA wiring and calibration are still unmeasured. PTT1, PTT2 and SK1 are direct GPIO inputs; the digit pad is
+// image facts; the panel shows content and the FPC pinout is still unmeasured (3.2). The FD6818 bus and RF enable come
+// from the same image (2.5), while the PA/LNA wiring and calibration are still unmeasured. PTT1, PTT2 and SK1 are
+// direct GPIO inputs; the digit pad is
 // still unmeasured. The data flash is the platform's real SPI0 driver (flash_ld6100.c), with only its erased tail
 // writable; board_early_init restores the boot ROM's SPI0 mux field so the probe can reach the chip. The transmit
 // bands stay tx = false, tx() refuses, and board_rf_safe() clears PTB25: the core refuses to transmit until the front

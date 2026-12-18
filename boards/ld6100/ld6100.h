@@ -9,10 +9,10 @@
 #include "board.h"
 #include "hal_flash.h"
 
-// Board interfaces. The display drives the stock-image GPIOC path but is untested on the FPC
-// (docs/spec/hardware-ld6100.md 3.2). The FD6818 bus and RF enable come from the same image (2.5); transmit stays
-// blocked until the PA and LNA wiring is measured. Three direct keys are measured (input_ld6100.h); the digit pad
-// is not.
+// Board interfaces. The display drives the stock-image GPIOC path and shows content
+// (docs/spec/hardware-ld6100.md 3.2); the FPC pinout is still unmeasured. The FD6818 bus and RF enable come from the
+// same image (2.5); transmit stays blocked until the PA and LNA wiring is measured. Three direct keys are measured
+// (input_ld6100.h); the digit pad is not.
 #include "input_ld6100.h"
 #include "rf_ld6100.h"
 extern const hal_display_t ld6100_display;

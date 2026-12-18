@@ -3,14 +3,21 @@
 
 # LD6100 status: verified facts, open work, hardware follow-up
 
-This is the status handoff for the LD6100 port as of 2026-12-09. It records what has been measured, what is still open,
-what has been checked in the tree, and what must happen before a RadioFoundry image is written to the radio.
+**This note is a 2026-12-09 handoff. It is not current.** A RadioFoundry image has run on the radio since 2026-12-16:
+boot and debug link, SPI0 mux restored, settings in the `0x900000` tail, a panel that shows content, three direct keys,
+and an FD6818 receive path with transmit still blocked. Use
+[docs/testing/ld6100-bringup.md](../../docs/testing/ld6100-bringup.md) and
+[docs/spec/hardware-ld6100.md](../../docs/spec/hardware-ld6100.md) for the live state. Sections below keep the
+2026-12-09 measurement record.
 
-Scope and boundaries:
+This is the status handoff for the LD6100 port as of 2026-12-09. It records what had been measured then, what was still
+open, what had been checked in the tree, and what had to happen before a RadioFoundry image was written to the radio.
 
-- No code is committed in this session. The tree still has the uncommitted LD6100 changes listed in section 4.
-- No RadioFoundry image has run on the radio. No write or erase has been done by this project.
-- The radio is back on stock firmware after the read-only measurement sessions.
+Scope and boundaries of that session:
+
+- No code was committed in that session. The tree had the uncommitted LD6100 changes listed in section 4.
+- No RadioFoundry image had run on the radio yet. No write or erase had been done by this project.
+- The radio was back on stock firmware after the read-only measurement sessions.
 - The stock flash dumps stay in ignored `build/ld6100-stock/`. They contain vendor code and third-party contact data.
   Never commit or publish them.
 - The owner-reported factory backup and restore work. That is the tested recovery route.

@@ -4,8 +4,9 @@
 # LD6100: the AMBE+2 codec in the stock firmware
 
 Status: researched 2026-12-09 from the read-only 2 MiB program flash dump of the owner's radio
-(`sha256 3031ab0c59d961780b4c8483b37a478a551a18bf006c9b72da928c51fff79653`). No RadioFoundry image has run on the
-radio and no codec has been merged into an image yet.
+(`sha256 3031ab0c59d961780b4c8483b37a478a551a18bf006c9b72da928c51fff79653`). Boot and debug-link RadioFoundry images
+have run on the radio since 2026-12-16 ([ld6100-bringup.md](../testing/ld6100-bringup.md)). No codec has been merged
+into an image yet.
 
 The rule of [codec-dm32.md](codec-dm32.md) holds: the radio runs the codec its own stock firmware carries. The user
 supplies the stock read, and the merge tool carves the codec on the user's machine. No codec bytes, stock image or
@@ -72,6 +73,8 @@ absent and runs FM only. Nothing in that flow writes to the radio.
   this dump. The analyzer that makes maps from scratch lives outside this repository; a full run is still needed before
   treating this map as independently derived.
 - State block addresses were not independently traced for this radio; the shared host uses the generation's offsets.
-- The write path and flash erase limits remain unverified. The stock backup is the only tested recovery route.
+- The boot ROM stub has written the application and the settings ring at 0x900000 has taken a save
+  ([ld6100-bringup.md](../testing/ld6100-bringup.md) 2). The stock backup remains the recovery route. Program-flash
+  erase limits outside that write, and a codec-merged image, are still open.
 - `0x01000000`, where the stock image's resource pointers point, is not mapped in the boot ROM state. It is unrelated
   to the codec's RAM windows, but it is still open.
