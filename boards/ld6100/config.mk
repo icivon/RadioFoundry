@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # LD6100 feature defaults (config/features.mk lists them all). The display path comes from the stock image's GPIOC
-# bus and is written but untested on the radio's FPC (docs/spec/hardware-ld6100.md 3.2); the keypad wiring, RF profile,
-# flash roles and calibration are still unmeasured, so the first image is receive-only with transmit disabled and is
-# written through the boot ROM stub (board.toml [flash.stub]) after a factory backup. The display is a 160x128
-# ST7735-class panel with a 16-color frame buffer, the key scan reads PTT1/PTT2/SK1 only, and the radio stub refuses to tune or
-# transmit. What the hardware has but no board code covers yet is in BOARD_NOT_WRITTEN; what the radio measurably
-# lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the platform (platform/hrc7000/config.mk)
+# bus and is written but untested on the radio's FPC (docs/spec/hardware-ld6100.md 3.2); the FD6818 bus and RF enable
+# come from the same image (2.5), while the PA/LNA wiring and calibration are still unmeasured. The digit pad is not
+# scanned yet. The boot ROM stub writes the image after a factory backup; transmit stays blocked by the tx = false
+# band table, tx() refusing, and board_rf_safe() clearing PTB25. What the hardware has but no board code covers yet is
+# in BOARD_NOT_WRITTEN; what the radio measurably lacks is in BOARD_UNSUPPORTED. USB, PPP and TCP_CONNS follow the
+# platform (platform/hrc7000/config.mk)
 # No codec source is known for this radio yet (docs/spec/hardware-ld6100.md 2): no codec can be merged, so DMR voice
 # has nowhere to come from. The maximal build (tools/ci.sh) still builds DMR with the platform's modem glue for the
 # compile check

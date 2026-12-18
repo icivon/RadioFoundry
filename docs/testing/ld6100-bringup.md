@@ -8,7 +8,8 @@ to change when it fails. A boot and debug-link image ran on 2026-12-16. A later 
 ROM's SPI0 mux in `board_early_init`, probed the data flash again, and closed the chip and settings HIL failures of
 section 2. The panel shows content. PTT1, PTT2 and SK1 are measured and work in the image; the 12-key digit pad is
 still unmeasured. The serial and flash facts below were measured on the radio in 2026-12-09 sessions through the
-chip's own boot ROM. The digit pad is the next hardware gate.
+chip's own boot ROM. The FD6818 bus and RF enable come from the stock image (hardware-ld6100.md 2.5); PA, LNA and TX
+supply pins are still unmeasured, so transmit stays disabled. The digit pad is the next hardware gate.
 
 Hardware facts: [hardware-ld6100.md](../spec/hardware-ld6100.md), especially 1.2 (serial) and 1.3 (boot ROM, flash
 layout). The feature checklist is `tools/bringup.py list --radio ld6100`; runs are recorded with
@@ -106,12 +107,27 @@ The 12-key digit pad still has no GPIO_EXT high-to-low without a driven scan.
    both PTT pads share `ACT_PTT`. On the radio after that write: PTT1 `input.raw_keys=0x3`, PTT2 `0x5`, SK1 `0x8`,
    idle `0`. The digit pad still needs a driven scan or an electrical check. Keep RF transmit disabled.
 
+## 3.1 RF receive written; transmit still blocked
+
+The stock image gives an FD6818 three-wire bus on PTA7 / PTA8 / PTB26 and an RF enable on PTB25 (hardware-ld6100.md
+2.5). RadioFoundry drives that bus with `fd6818_variant_default`. `board_rf_safe()` now forces PTB25 low through
+`hrc_pin_force`; an earlier GPIOC write at bit 25 would have missed that pin. `tx()` returns false and every band
+row stays `tx = false`. Do not flip those until PA, LNA, TX supply and drive pins, and the RF-enable polarity, are
+measured on an owner-authorized dummy-load bench. `tx_off()` returns to the last `rx()` settings without keying.
+`boards/ld6100/tests/ld6100RfTest.c` checks the GPIO bank and the TX refuse without hardware.
+
+On-radio RX lock and audio are still untested. A first receive check, with transmit disabled: tune a known local
+channel, then read `view` RSSI / carrier and listen. Do not treat a stock-image TX sequence as permission to key the
+PA.
+
 ## 4. After the first boot
 
 1. The settings ring at 0x900000 is ours and has taken a save (section 2). A restart check still needs
    `--allow-reboot` (`test_settings_survive_restart`). The stock records at 0x20000–0x93FFF and the ID database at
    0xA0000–0x8F2FFF stay below the write floor; do not lower that floor.
-2. FM receive, then FM transmit into a dummy load. The FD6818's variant, bus and register profile are unmeasured.
+2. FM receive on the stock-image FD6818 path, then FM transmit into a dummy load only after PA/LNA polarity is
+   measured. The chip's default register set and bus pins come from the stock image; lock, audio and the front-end
+   pin are untested on the radio.
 3. DMR modem and codec receive, then transmit, checked on the SDR bench. The codec is located and its local merge route
    is written ([codec-ld6100.md](../spec/codec-ld6100.md)); put the owner's program flash read in ignored `codecs/`,
    build with `CONFIG_DMR=y`, and check that VERSION reports `codec=ld6100-2307` before voice tests. `CONFIG_DMR` stays
@@ -120,7 +136,7 @@ The 12-key digit pad still has no GPIO_EXT high-to-low without a driven scan.
    changes in the stock menu, compared with `dmrconf decode` of the same codeplug ([CLEANROOM.md](../CLEANROOM.md)).
 5. Record each step with `tools/bringup.py run --radio ld6100 --feature <id> -- --radio-port <port>`. The chip and
    settings HIL items of section 2 closed on 2026-12-17; the three direct keys of section 3 closed the same day. The
-   digit pad is next.
+   digit pad, then on-radio FM receive, are next.
 
 The boot ROM stub write path and the factory restore are both verified on this radio, and the owner authorised test
 flashing, so writing a bring-up image through the stub is supported. Keep a verified stock backup before every write.

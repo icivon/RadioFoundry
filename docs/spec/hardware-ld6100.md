@@ -3,11 +3,12 @@
 
 # LD6100 preliminary feasibility research
 
-Status: preliminary research, updated 2026-12-17. This is not a complete hardware specification or a supported-radio
+Status: preliminary research, updated 2026-12-18. This is not a complete hardware specification or a supported-radio
 claim. It records the supplied firmware's identity, the owner's teardown observations, hardware facts extracted from a
-local stock image (sections 2.3 and 3.2), and two sessions on the radio: the serial facts (section 1.2) and the boot
-ROM route with the two flash reads (section 1.3). The panel path in section 3.2 is a stock-image fact, not an FPC
-measurement; the serial and flash facts of sections 1.2 and 1.3 were measured on the radio.
+local stock image (sections 2.3, 2.4 and 2.5), and two sessions on the radio: the serial facts (section 1.2) and the
+boot ROM route with the two flash reads (section 1.3). The panel path in section 3.2 is a stock-image fact, not an FPC
+measurement; the serial and flash facts of sections 1.2 and 1.3 were measured on the radio. The FD6818 bus and RF
+enable in section 2.5 are stock-image facts; PA, LNA and TX supply pins are still unmeasured.
 
 ## 1. Finding
 
@@ -308,6 +309,26 @@ ST7735-class, but no datasheet ties the flex marking to a controller part. Radio
 initialization and a 160×128 4-bpp frame buffer; the extracted E0 gamma table differs from the shared one in one byte,
 so color is a hardware review item. Reuse on this radio is untested until a RadioFoundry image drives the FPC.
 
+### 2.5 RF path from the local stock image
+
+The same file gives the following RF facts. They are hardware facts, not a schematic or a measured board map:
+
+| Fact | Value | Evidence |
+|---|---|---|
+| FD6818 bus | Three-wire register bus on PTA7 (clock), PTA8 (data) and PTB26 / global pin 58 (chip select, low active) | The stock image initializes those pins to idle high and writes register frames through them; no i8080 or SPI display/RF path is involved. HR_C7000 global pins are 0–31 PTA, 32–63 PTB, 64–95 PTC |
+| Register set | `fd6818_variant_default` | The stock power-on writes and its 11-row band table match `drivers/rf/fd6818/fd6818.c`; the band edges differ by at most 1 Hz from rounding |
+| Front-end enable | PTB25 / global pin 57 held low at boot, driven high once the receiver is tuned above 20 MHz | A single GPIO write tracks successful tuning; the component it drives is not identified. Earlier notes that named this pin PTC25 used the stock image's global number without the platform bank map |
+| Other pins | PTA16, PTA17, PTB1 and PTC24 are initialized low; PTA4–PTA6 high | Present in the same start-up path, but their components are not identified. Do not assume they are PA or LNA controls |
+| Transmit | No PA enable, TX supply, drive ramp or calibration location is established | No measured front-end pin, no located factory calibration sector, and no `--allow-rf` result |
+
+RadioFoundry uses the shared `rfbus_3w_t` and `fd6818_variant_default` with those pins. The bus idles CS high and
+clock low, which is `rfbus_3w_attach()`, not a copy of the stock image's idle-high clock. `board_rf_safe()` and
+`board_early_init()` clear PTB25 through `hrc_pin_force` / `hrc_pin_out`; a GPIOC write at bit 25 would have missed
+that pin. Receive tuning and status reads are written; `tx_off()` returns to the last `rx()` settings without
+keying. `tx()` refuses and the board's `tx = false` band table stays off until the front end is measured on an
+owner-authorized bench. The stock image's own TX sequence is not evidence that a RadioFoundry image may transmit
+safely.
+
 The selected first test is a boot/debug-link image with RF transmit disabled. It cannot yet be built as a reliable
 radio-specific test image because the debug UART pins and baud, power-latch behavior, and safe RF-off pins are unknown.
 The reported side-key + PTT entry and CH340 cable are a useful starting point, but a verified protocol match is needed
@@ -460,8 +481,8 @@ The owner verified a complete factory backup and restore byte for byte and autho
 stub route is a write path for this board (a `[flash.stub]` profile in `boards/ld6100/board.toml`). Before the first
 write, re-confirm the stock backup is available, and never write based on an image's file size — the stub writes whole
 sectors of the application area only, and the factory restore is the way back. The first image has RF transmit
-disabled (a `tx = false` band table and an empty `board_rf_safe()`); receive and debug-link checks come before any
-transmit experiment.
+disabled (a `tx = false` band table, `tx()` refusing, and `board_rf_safe()` clearing PTB25); receive and debug-link
+checks come before any transmit experiment.
 
 ## 5. Recommended research and bring-up order
 

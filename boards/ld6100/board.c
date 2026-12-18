@@ -2,17 +2,19 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // LD6100: board descriptor. The programming UART, the boot ROM stub route and both flash chips are measured
 // (docs/spec/hardware-ld6100.md 1.2, 1.3). The display is a 160x128 ST7735-class panel driven through GPIOC from stock
-// image facts but untested on the FPC (3.2); PTT1, PTT2 and SK1 are direct GPIO inputs, the digit pad is still
-// unmeasured, and the power latch and RF chain are unmeasured, so the radio refuses to tune or transmit. The data flash is the platform's real SPI0 driver
-// (flash_ld6100.c), with only its erased tail writable; board_early_init restores the boot ROM's SPI0 mux field
-// so the probe can reach the chip. The transmit bands carry tx = false, so the core refuses to
-// transmit even if the stub one day could: the first image on the radio must have RF transmit disabled, and
-// board_rf_safe() keeps it off.
+// image facts but untested on the FPC (3.2); the FD6818 bus and RF enable come from the same image (2.5), while the
+// PA/LNA wiring and calibration are still unmeasured. PTT1, PTT2 and SK1 are direct GPIO inputs; the digit pad is
+// still unmeasured. The data flash is the platform's real SPI0 driver (flash_ld6100.c), with only its erased tail
+// writable; board_early_init restores the boot ROM's SPI0 mux field so the probe can reach the chip. The transmit
+// bands stay tx = false, tx() refuses, and board_rf_safe() clears PTB25: the core refuses to transmit until the front
+// end is measured on an owner-authorized bench.
 #include "board.h"
 #include "config.h"
 #include "ld6100.h"
+#include <pins.h>
 #include "platform.h"
 #include "hrc_afsk.h"
+#include "ui/fmt.h"
 // The DMR/air interfaces the board descriptor references below; include them under the same switches as those
 // references, so a build with the features off needs neither the symbols nor their platform sources.
 #if CONFIG_DMR
@@ -26,9 +28,20 @@
 
 // Owner-reported UHF/VHF handheld (docs/spec/hardware-ld6100.md); receive only, unverified
 static const band_t bands[] = {
-	{ 136000000, 174000000, false },
-	{ 400000000, 480000000, false },
+	{ LD6100_BAND_VHF_LO, LD6100_BAND_VHF_HI, false },
+	{ LD6100_BAND_UHF_LO, LD6100_BAND_UHF_HI, false },
 };
+
+// The support info (docs/spec/support-info.md 2): the RF chip and the set-up this board drives it with
+static bool hw_line(uint8_t i, uint8_t *role, char *buf, uint8_t len)
+{
+	if (i != 0) {
+		return false;
+	}
+	*role = BOARD_HW_RF;
+	str_copy(buf, len, "FD6818 default");
+	return true;
+}
 
 // Placeholder labels: the radio's power levels are unknown
 static const char *const power_names[] = { "L", "H" };
@@ -78,16 +91,19 @@ const board_t board = {
 	.host_port = &hrc_host_uart_stream,	// the programming cable's UART0 (unverified: another radio's interface is reported to match)
 #endif
 	.system = &hrc_system,
+	.chip_reg = ld6100_chip_reg,
+	.hw_line = hw_line,
 	.battery_low_mv = 0,		// the battery sensing isn't measured: no warnings yet
 	.battery_critical_mv = 0,
 };
 
-// Transmitter off from any context (board.h, docs/spec/crash-log.md 8). No TX control pin of this radio is measured
-// yet (docs/spec/hardware-ld6100.md 4.1), so there is nothing to drive: the core's tx = false band table is what
-// keeps the transmitter off. RAM code, register writes only; each pin arrives here the way the platform's other
-// boards place theirs, as its wiring is measured
+// Transmitter off from any context (board.h, docs/spec/crash-log.md 8). The stock image's RF enable is the only
+// front-end control identified; no PA or TX supply pin is measured, so this clears that pin directly. PIN_RF_EN is
+// global pin 57 (PTB25), not a GPIOC bit. RAM code, register writes only; the tx = false band table remains the
+// second guard.
 HRC_RAMFUNC void board_rf_safe(void)
 {
+	hrc_pin_force(PIN_RF_EN, false);
 }
 
 // Bit = 1 makes a pin a GPIO, 0 gives it to its peripheral. Only the SPI0 field is changed: clock init leaves
@@ -98,6 +114,11 @@ HRC_RAMFUNC void board_rf_safe(void)
 void board_early_init(void)
 {
 	IO_DIPLEX1 &= ~DIPLEX1_SPI0;
+	// RF bus idle before the radio driver attaches: CS high and clock low (rfbus_3w_attach), DATA high, RF enable off.
+	hrc_pin_out(PIN_FD_CS, true);
+	hrc_pin_out(PIN_FD_CLK, false);
+	hrc_pin_out(PIN_FD_DATA, true);
+	hrc_pin_out(PIN_RF_EN, false);
 }
 
 // Drivers that sleep. The flash config comes first: init probes a real chip on SPI0 and reads its unique ID.

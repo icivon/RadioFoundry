@@ -22,6 +22,15 @@
 #define PIN_LCD_SDA		0x45	// PTC5 / global pin 69: serial data
 #define PIN_LCD_DC		0x46	// PTC6 / global pin 70: command (low) / data (high)
 
+// FD6818 register bus and RF front-end enable, from the local stock image (hardware-ld6100.md 2.5). HR_C7000 global
+// pins are 0-31 PTA, 32-63 PTB, 64-95 PTC. The stock image leaves CS, CLK and DATA high; RadioFoundry uses the shared
+// rfbus_3w idle (CS high, clock low). Pin 57 is held low until the receiver is tuned above 20 MHz. That pin's
+// component is not identified, so treat it as an RF enable and verify the polarity before TX.
+#define PIN_FD_CS		0x3A	// PTB26 / global pin 58: FD6818 chip select, low = selected
+#define PIN_FD_CLK		0x07	// PTA7 / global pin 7: FD6818 serial clock
+#define PIN_FD_DATA		0x08	// PTA8 / global pin 8: FD6818 bidirectional data
+#define PIN_RF_EN		0x39	// PTB25 / global pin 57: stock-image RF enable, high when tuned
+
 // Direct keys, idle high, pressed low. One labelled high-to-low each in 6100/gpio-key-watch-3.json
 // (docs/spec/hardware-ld6100.md 3.1). Do not treat PTA15, PTA18 or PTC2-6 as key lines.
 #define PIN_PTT1		0x27	// PTB7 / global pin 39

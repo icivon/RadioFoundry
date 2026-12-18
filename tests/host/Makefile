@@ -1519,13 +1519,6 @@ st7567Test: st7567Test.c $(ROOT)/drivers/display/st7567/st7567.c $(ROOT)/drivers
 st7735Test: st7735Test.c $(ROOT)/drivers/display/st7735/st7735.c $(ROOT)/drivers/display/st7735/st7735.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ st7735Test.c $(ROOT)/drivers/display/st7735/st7735.c
 
-# The LD6100's board-only bit-bang byte sequence: MSB first, SDA set while SCL is low, unrelated GPIOC bits kept.
-TESTS   += ld6100DisplayTest ld6100InputTest
-ld6100DisplayTest: ld6100DisplayTest.c $(ROOT)/boards/ld6100/display_ld6100.h $(ROOT)/boards/ld6100/pins.h
-	$(CC) $(CFLAGS) -Wshadow -o $@ ld6100DisplayTest.c
-ld6100InputTest: ld6100InputTest.c $(ROOT)/boards/ld6100/input_ld6100.h
-	$(CC) $(CFLAGS) -Wshadow -o $@ ld6100InputTest.c
-
 st7789Test: st7789Test.c $(ROOT)/drivers/display/st7789/st7789.c $(ROOT)/drivers/display/st7789/st7789.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ st7789Test.c $(ROOT)/drivers/display/st7789/st7789.c
 
@@ -1595,7 +1588,7 @@ baofengCalTest: baofengCalTest.c $(ROOT)/drivers/cal/baofeng/baofeng_cal.c $(ROO
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ baofengCalTest.c $(ROOT)/drivers/cal/baofeng/baofeng_cal.c
 
 run: run-drivers
-run-drivers: fd6818Test st7567Test st7735Test ld6100DisplayTest ld6100InputTest st7789Test keymatrixTest sharedPttTest chswitchTest plugPttTest hrc7000DmrTest hrc7000AirTest baofengCalTest rda5807mTest \
+run-drivers: fd6818Test st7567Test st7735Test st7789Test keymatrixTest sharedPttTest chswitchTest plugPttTest hrc7000DmrTest hrc7000AirTest baofengCalTest rda5807mTest \
              lis3dhTest hrc7000BsTest hrc7000DmrTestSplit ktamfmTest ili9341Test
 	./ili9341Test
 	./hrc7000BsTest
@@ -1606,8 +1599,6 @@ run-drivers: fd6818Test st7567Test st7735Test ld6100DisplayTest ld6100InputTest 
 	./fd6818Test
 	./st7567Test
 	./st7735Test
-	./ld6100DisplayTest
-	./ld6100InputTest
 	./st7789Test
 	./keymatrixTest
 	./sharedPttTest

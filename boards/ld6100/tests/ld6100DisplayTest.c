@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // LD6100 display glue: the GPIOC byte sequence the board driver uses, without the hardware.
 #include <stdio.h>
-#include "../../boards/ld6100/display_ld6100.h"
+#include "display_ld6100.h"
 
 static int failures;
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)

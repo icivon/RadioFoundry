@@ -2,11 +2,12 @@
 # Copyright (c) 2026 The RadioFoundry Authors
 # The LD6100's registry entry (tools/boards.py, docs/dev/adding-a-radio.md): everything the tools, CI, the docs and
 # the web site know about this radio. Build facts stay in board.mk and config.mk, the memory layout in
-# boards/ld6100/memory.ld. A boot and debug-link image has run on the radio; this display driver has not. The
-# programming UART, the boot ROM, its stub route and both flash chips are measured
-# (docs/spec/hardware-ld6100.md 1.2, 1.3); the panel's GPIOC bus comes from the stock image and is untested on the
-# FPC. PTT1, PTT2 and SK1 are measured GPIO inputs; the digit pad, RF chain and memory map are not. The owner verified backup and restore and authorised
-# test flashing, so it has a [flash.stub] profile for the boot ROM route.
+# boards/ld6100/memory.ld. A boot and debug-link image has run on the radio; the display driver has not been checked
+# on the FPC. The programming UART, the boot ROM, its stub route and both flash chips are measured
+# (docs/spec/hardware-ld6100.md 1.2, 1.3); the panel's GPIOC bus comes from the stock image. PTT1, PTT2 and SK1 are
+# measured GPIO inputs. The FD6818 bus and RF enable come from the same stock image (2.5); the digit pad, PA/LNA
+# wiring and memory map are not. The owner verified backup and restore and authorised test flashing, so it has a
+# [flash.stub] profile for the boot ROM route.
 
 id = "ld6100"
 name = "LD6100"
@@ -43,15 +44,15 @@ unconfirmed = { VIBRATE = "no source says whether the radio has a vibration moto
 [status]
 level = "bring-up"
 summary = """\
-Bring-up skeleton: a boot and debug-link image has run on the radio, but the display driver has not. Measured: the \
-programming UART (CH340, UART0 at 115200), the factory update-mode entry, a working factory backup and restore, the \
-boot ROM's stub route, and both flash chips (2 MiB of program flash at 0x0300_0000, 16 MiB of data flash). The stock \
-image gives a 160x128 ST7735-class panel on GPIOC; that path is written but untested on the FPC. PTT1, PTT2 and SK1 \
-are direct GPIO inputs (PTB7, PTC19, PTC20) and match input.raw_keys on the radio; the digit pad, RF chain and \
-memory map are still unmeasured. The \
-hardware page has that state and the stock-image facts. The owner \
-verified a full factory backup and restore and authorised test flashing: test images boot with RF transmit disabled \
-and are restored from the stock backup when bring-up fails."""
+Bring-up skeleton: a boot and debug-link image has run on the radio. Measured: the programming UART (CH340, UART0 at \
+115200), the factory update-mode entry, a working factory backup and restore, the boot ROM's stub route, and both \
+flash chips (2 MiB of program flash at 0x0300_0000, 16 MiB of data flash). The stock image gives a 160x128 \
+ST7735-class panel on GPIOC; that path is written but untested on the FPC. PTT1, PTT2 and SK1 are direct GPIO \
+inputs (PTB7, PTC19, PTC20) and match input.raw_keys on the radio. The FD6818 bus (PTA7, PTA8, PTB26) and RF enable \
+(PTB25) come from the stock image; receive is written, transmit stays disabled until PA and LNA pins are measured. \
+The digit pad and memory map are still unmeasured. The hardware page has that state and the stock-image facts. The \
+owner verified a full factory backup and restore and authorised test flashing: test images boot with RF transmit \
+disabled and are restored from the stock backup when bring-up fails."""
 release = "testing"
 
 # The factory update mode and a working factory backup and restore are measured, and the boot ROM's stub route reads
@@ -60,14 +61,14 @@ release = "testing"
 # boot ROM stub route is the write path: the universal stub is loaded into RAM and writes the application sector by
 # sector. The owner confirmed the stock backup and restore work and verified a full restore byte for byte, and
 # authorised test flashing of a RadioFoundry image, so this board has a [flash.stub] profile. The display driver is
-# written but untested on the FPC. Three direct keys are mapped; the digit pad and RF path are not: first test
-# images must keep RF transmit disabled.
+# written but untested on the FPC. Three direct keys are mapped; the FD6818 receive path is written from the stock
+# image. The digit pad and PA/LNA pins are not: first test images must keep RF transmit disabled.
 [flash]
 family = "serial-iap"
 keep_codec = false
 stock_versions = []
 backup = { stock = "full", rfoundry = "full", spi_size = 0x1000000 }
-notice = "The owner verified a full factory backup and restore byte for byte and authorised test flashing. The boot ROM stub route writes the application; the stock image is the recovery route. This is a bring-up image with a display driver untested on the FPC, three direct keys and no RF: keep transmit disabled and restore the stock backup if the image does not boot."
+notice = "The owner verified a full factory backup and restore byte for byte and authorised test flashing. The boot ROM stub route writes the application; the stock image is the recovery route. This is a bring-up image with a display driver untested on the FPC, three direct keys and an FD6818 receive path: keep transmit disabled and restore the stock backup if the image does not boot."
 
 # The boot ROM loads the universal stub into RAM; its WRITE op writes the application at 0x0300C000. The owner
 # verified backup and restore and authorised test flashing (see the [flash] notice). No power latch or LED pins are
