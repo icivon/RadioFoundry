@@ -122,6 +122,28 @@ lock status and both frequency words. The host bus test reproduces that value wh
 no device drives a reply. The shared driver now rejects an all-ones status word as evidence of PLL lock. That check
 has not been run on the radio. Establish credible register readback before judging lock, RSSI, carrier, or audio.
 
+### Readback check (receive only)
+
+With the radio already receiving at 145.500 MHz, read the frequency words and lock status over the debug link. Set
+`RFOUNDRY_PORT` to the programming cable's serial device. These commands do not change the frequency or write RF
+registers:
+
+```sh
+python3 tools/rfoundry_debug.py reg 0 0x38
+python3 tools/rfoundry_debug.py reg 0 0x39
+python3 tools/rfoundry_debug.py reg 0 0x0C
+```
+
+Repeat the reads. At that frequency, the expected words are `0x03F0` and `0x00DE`, respectively. Matching frequency
+words are evidence of a working read path; then check the lock status. If all three reads still return `0xFFFF`,
+a successful debug response confirms only that the firmware attempted the bus read.
+
+For an all-ones result, passively capture CS (PTB26), CLK (PTA7), and DATA (PTA8) during the `0x38` read. Look for
+CS going low, the address byte `0xB8`, and 16 reply clocks. If the frame is absent or malformed, check GPIO mux,
+direction, and the generated waveform. If the frame is correct but DATA stays high, check the FD6818 supply, enable,
+and DATA continuity before changing timing. If DATA goes low at a reply sampling edge but the software reads all
+ones, check the host input path and sampling. Do not drive unknown pins or enable transmit for this check.
+
 ## 4. After the first boot
 
 1. The settings ring at 0x900000 is ours and has taken a save (section 2). A restart check still needs
