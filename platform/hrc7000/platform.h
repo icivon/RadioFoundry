@@ -243,6 +243,7 @@ const char *hrc_flash_spi0_holder(uint32_t *held_ms);
 // --- ADC (adc.c): channels 0..7 (A..H) ---
 
 void hrc_adc_init(void);
+bool hrc_adc_try_read(uint8_t ch, uint16_t *raw);	// leaves *raw unchanged on failure
 uint16_t hrc_adc_read(uint8_t ch);	// 10 bits, 0 if the conversion doesn't finish
 uint16_t hrc_adc_last(uint8_t ch);	// the last reading, for diagnostics
 

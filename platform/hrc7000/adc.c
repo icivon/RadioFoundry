@@ -44,10 +44,10 @@ static void give(void)
 }
 
 // Single scan converts the lowest enabled channel only (3.7)
-uint16_t hrc_adc_read(uint8_t ch)
+bool hrc_adc_try_read(uint8_t ch, uint16_t *raw)
 {
 	if (ch >= ADC_CHANNELS) {
-		return 0;
+		return false;
 	}
 	take();
 	uint32_t bit = 1u << ch;
@@ -57,16 +57,27 @@ uint16_t hrc_adc_read(uint8_t ch)
 	ADC_INTR_STA = bit;	// clear a stale flag (write one to clear assumed; harmless otherwise)
 	ADC_START = 1;
 	uint16_t v = 0;
+	bool complete = false;
 	for (uint32_t n = ADC_SPINS; n != 0; n--) {
 		if (ADC_INTR_STA & bit) {
 			v = (uint16_t)((ADC_DATA(ch) >> ((ch & 1u) * 16u)) & 0x3FFu);
+			complete = true;
 			break;
 		}
 	}
 	ADC_INTR_STA = bit;
-	give();
 	raw_last[ch] = v;
-	return v;
+	give();
+	if (complete) {
+		*raw = v;
+	}
+	return complete;
+}
+
+uint16_t hrc_adc_read(uint8_t ch)
+{
+	uint16_t raw;
+	return hrc_adc_try_read(ch, &raw) ? raw : 0;
 }
 
 uint16_t hrc_adc_last(uint8_t ch)

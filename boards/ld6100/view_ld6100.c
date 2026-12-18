@@ -16,8 +16,12 @@ bool ld6100_view_line(uint8_t i, char *buf, uint8_t len)
 	if (i >= LD6100_ADC_CHANNELS) {
 		return false;
 	}
-	// A live conversion, not the cached value: no other LD6100 code reads the ADC, so the cache would stay at zero.
-	dl_fmt(buf, len, "adc.%u=%u", (unsigned)i, (unsigned)hrc_adc_read(i));
+	uint16_t raw;
+	if (hrc_adc_try_read(i, &raw)) {
+		dl_fmt(buf, len, "adc.%u=%u", (unsigned)i, (unsigned)raw);
+	} else {
+		dl_fmt(buf, len, "adc.%u=timeout", (unsigned)i);
+	}
 	return true;
 }
 

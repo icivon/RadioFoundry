@@ -440,12 +440,15 @@ GPIOA/B/C in a way these probes can see; it may use an ADC ladder or an unmeasur
 
 To test the ADC hypothesis, the firmware initializes the ADC controller in `board_init()` (through
 `ld6100_power.init()`) and exposes the HR_C7000's eight ADC channels through the debug link's `board` view section
-(`view_ld6100.c`). A build without the initialization reads zero on every channel, which means the conversion did not
-run, not that the channels are at zero volts:
+(`view_ld6100.c`). Each read starts a conversion:
 
 | Key | Meaning |
 |---|---|
-| `board.adc.0` .. `board.adc.7` | Raw 10-bit count of ADC channel A..H, converted on each read; channel-to-key mapping unknown |
+| `board.adc.0` .. `board.adc.7` | Raw 10-bit count of ADC channel A..H, including a valid zero, or `timeout` if the conversion did not complete before the polling limit. Channel assignments are unknown. |
+
+The owner measured 8.18 V at the battery while the earlier diagnostic reported zero for all eight channels. That
+version also returned zero on timeouts, so this observation does not identify the battery input or calibrate the
+voltage divider.
 
 Read them while pressing a key with `python3 tools/rfoundry_debug.py view --section board --prefix board.adc`.
 A channel that changes with a key identifies the ADC input; the voltage divider still needs the measured resistance

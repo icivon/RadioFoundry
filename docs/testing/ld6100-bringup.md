@@ -146,8 +146,9 @@ ones, check the host input path and sampling. Do not drive unknown pins or enabl
 
 ## 4. After the first boot
 
-1. The settings ring at 0x900000 is ours and has taken a save (section 2). A restart check still needs
-   `--allow-reboot` (`test_settings_survive_restart`). The stock records at 0x20000–0x93FFF and the ID database at
+1. The settings ring at 0x900000 is ours and has taken a save (section 2). The owner confirmed that a manual power
+   cycle restored zone index 0 and channel position 4. The automated `test_settings_survive_restart` check was not run.
+   The stock records at 0x20000–0x93FFF and the ID database at
    0xA0000–0x8F2FFF stay below the write floor; do not lower that floor.
 2. FM receive on the stock-image FD6818 path, then FM transmit into a dummy load only after PA/LNA polarity is
    measured. The chip's default register set and bus pins come from the stock image; lock, audio and the front-end

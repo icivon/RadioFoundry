@@ -12,11 +12,17 @@
 static uint16_t adc_values[8];
 static unsigned adc_calls;
 
-uint16_t hrc_adc_read(uint8_t ch)
+static bool adc_complete = true;
+
+bool hrc_adc_try_read(uint8_t ch, uint16_t *raw)
 {
 	assert(ch < 8);
 	adc_calls++;
-	return adc_values[ch];
+	if (!adc_complete) {
+		return false;
+	}
+	*raw = adc_values[ch];
+	return true;
 }
 
 int main(void)
@@ -41,6 +47,14 @@ int main(void)
 	assert(!ld6100_view_line(8, buf, sizeof(buf)));
 	assert(!ld6100_view_line(255, buf, sizeof(buf)));
 	assert(adc_calls == 8);	// no conversion past the last channel
+
+	adc_values[0] = 0;
+	assert(ld6100_view_line(0, buf, sizeof(buf)));
+	assert(strcmp(buf, "adc.0=0") == 0);
+	adc_complete = false;
+	assert(ld6100_view_line(0, buf, sizeof(buf)));
+	assert(strcmp(buf, "adc.0=timeout") == 0);
+	assert(adc_calls == 10);
 
 	printf("ld6100ViewTest PASSED\n");
 	return 0;
