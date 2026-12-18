@@ -158,7 +158,7 @@ static void status(radio_status_t *st)
 	st->noise = fd6818_noise_dev(&fd, r65, r0c);
 	st->carrier = fd6818_sql_carrier(r65, r6a, r67, false);
 	st->tone_ok = (mode != RADIO_MODE_FM) || fd6818_tone_found(r0c, fd_tone(rx_tone.type));
-	st->unlocked = fd.state == FD6818_STATE_RX && (r0c & FD6818_CSS_PLL_LOCK) == 0u;
+	st->unlocked = fd.state == FD6818_STATE_RX && !fd6818_css_locked(r0c);
 }
 
 static void audio(bool on)

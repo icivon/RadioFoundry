@@ -310,7 +310,7 @@ bool fd6818_pll_locked(fd6818_t *dev, uint32_t timeout_ms)
 	// The bit can read set once while the synthesizer settles: a lock is FD6818_LOCK_READS reads in a row, 1 ms apart
 	uint8_t run = 0;
 	for (uint32_t ms = 0;; ms++) {
-		if ((fd6818_read(dev, FD6818_REG_CSS_STATUS) & FD6818_CSS_PLL_LOCK) != 0u) {
+		if (fd6818_css_locked(fd6818_read(dev, FD6818_REG_CSS_STATUS))) {
 			if (++run >= FD6818_LOCK_READS) {
 				return true;
 			}

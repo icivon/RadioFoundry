@@ -117,9 +117,10 @@ row stays `tx = false`. Do not flip those until PA, LNA, TX supply and drive pin
 measured on an owner-authorized dummy-load bench. `tx_off()` returns to the last `rx()` settings without keying.
 `boards/ld6100/tests/ld6100RfTest.c` checks the GPIO bank and the TX refuse without hardware.
 
-On-radio RX lock and audio are still untested. A first receive check, with transmit disabled: tune a known local
-channel, then read `view` RSSI / carrier and listen. Do not treat a stock-image TX sequence as permission to key the
-PA.
+The receive check on build `f27ed634` at 145.500 MHz returned `0xFFFF` for several FD6818 registers, including the
+lock status and both frequency words. The host bus test reproduces that value when the data line is pulled high and
+no device drives a reply. The shared driver now rejects an all-ones status word as evidence of PLL lock. That check
+has not been run on the radio. Establish credible register readback before judging lock, RSSI, carrier, or audio.
 
 ## 4. After the first boot
 

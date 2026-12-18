@@ -906,7 +906,7 @@ static void status(radio_status_t *st)
 	st->carrier = false;
 	st->tone_ok = mode != RADIO_MODE_FM || fd6818_tone_found(r0c, fd_tone(rx_tone.type));	// the 0x0C read above
 #if CONFIG_SYNTH_LOCK
-	st->unlocked = fd.state == FD6818_STATE_RX && (r0c & FD6818_CSS_PLL_LOCK) == 0u;	// idle or TX: says nothing
+	st->unlocked = fd.state == FD6818_STATE_RX && !fd6818_css_locked(r0c);	// idle or TX: says nothing
 #endif
 }
 

@@ -39,6 +39,8 @@ static struct {
 	uint32_t drive_ns;		// when the chip last changed the line, reading
 	uint32_t settle_min, settle_max;	// from a change to the sample after it, bits 2-16 of a reply
 	bool reading;
+	bool no_reply, reply_data;
+	uint32_t releases, samples;
 	bool fast;			// the bus under test is fast (rfbus_3w_pins_t.fast)
 	bool lsb;			// the read flag is address bit 0 (rfbus_3w_attach_lsb), else bit 7
 	uint32_t frames;
@@ -48,6 +50,8 @@ static struct {
 static void cs(bool v)
 {
 	if (!v && m.cs) {
+		CHECK(!m.clk);
+		m.releases = m.samples = 0;
 		m.bits = 0;
 		m.shift = 0;
 		m.reading = false;
@@ -96,8 +100,8 @@ static void clk(bool v)
 				m.fall8_ns = m.now_ns;
 			}
 			span(&m.high_min, &m.high_max, m.now_ns - m.rise_ns);
-			if (m.reading && m.bits >= 8 && m.bits < 24) {
-				m.data = ((m.reply >> (23u - m.bits)) & 1u) != 0;	// the chip drives the next bit
+			if (m.reading && !m.no_reply && m.bits >= 8 && m.bits < 24) {
+				m.reply_data = ((m.reply >> (23u - m.bits)) & 1u) != 0;
 				m.drive_ns = m.now_ns;
 			}
 			m.fall_ns = m.now_ns;
@@ -107,8 +111,24 @@ static void clk(bool v)
 }
 
 static void data_out(bool v) { m.data = v; m.driven = true; }
-static void data_release(void) { m.driven = false; }
-static bool data_in(void) { return m.data; }
+
+static void data_release(void)
+{
+	CHECK(!m.cs && !m.clk && m.reading && m.bits == 8 && m.driven);
+	CHECK(m.now_ns == m.fall8_ns);
+	CHECK(m.n_waits == (m.fast ? 0u : 16u));
+	m.releases++;
+	m.driven = false;
+}
+
+static bool data_in(void)
+{
+	CHECK(!m.cs && m.clk && m.reading && !m.driven);
+	CHECK(m.releases == 1 && m.samples < 16 && m.bits == 9u + m.samples);
+	m.samples++;
+	// The pull-up sets the level only when neither the CPU nor the chip drives the line
+	return m.driven ? m.data : (m.no_reply || m.reply_data);
+}
 
 static void delay_us(uint32_t us)
 {
@@ -203,6 +223,7 @@ static void run(bool fast, bool lsb)
 	m.reply = 0x5A3C;
 	uint16_t v = rfbus_read(&b.bus, 0x44);
 	CHECK(v == 0x5A3C);
+	CHECK(m.frames == 3 && m.bits == 24 && m.releases == 1 && m.samples == 16);
 	CHECK((m.last & 0xFFu) == (lsb ? (0x44u << 1 | 1u) : (0x44u | 0x80u)));
 	CHECK(!m.driven);
 	want_read(fast);
@@ -218,6 +239,14 @@ static void run(bool fast, bool lsb)
 		CHECK(m.low_min == NS(RFBUS_3W_BIT_US) && m.low_max == NS(RFBUS_3W_BIT_US));	// the address
 		CHECK(m.high_min == NS(RFBUS_3W_BIT_US) && m.high_max == NS(RFBUS_3W_BIT_US));
 	}
+
+	// A deselected or missing chip need not drive a reply; a pulled-up line reads as all ones
+	m.no_reply = true;
+	CHECK(rfbus_read(&b.bus, 0x44) == UINT16_MAX);
+	CHECK(m.frames == 4 && m.bits == 24 && m.releases == 1 && m.samples == 16);
+	CHECK(m.cs && !m.clk && !m.driven);
+	CHECK(waits_are_wanted());
+	m.no_reply = false;
 }
 
 int main(void)

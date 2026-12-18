@@ -239,6 +239,12 @@ bool fd6818_rx_gain_word(const fd6818_variant_t *v, uint32_t freq_10hz, uint16_t
 // The variant's band row at hz (10 Hz units); NULL where it has no table
 const fd6818_rx_band_t *fd6818_rx_band(const fd6818_variant_t *v, uint32_t freq_10hz);
 void fd6818_set_state(fd6818_t *dev, uint16_t state);
+// An undriven, pulled-up data line reads as all ones, not a valid lock indication.
+static inline bool fd6818_css_locked(uint16_t css)
+{
+	return css != UINT16_MAX && (css & FD6818_CSS_PLL_LOCK) != 0u;
+}
+
 // Polls 0x0C bit 9 for up to timeout_ms after a tune; true once the synthesizer is locked (FD6818_LOCK_READS reads
 // in a row, 1 ms apart)
 #define FD6818_LOCK_READS	3u

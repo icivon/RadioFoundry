@@ -782,6 +782,8 @@ static void test_setup_b(void)
 	CHECK(fd6818_pll_locked(&dev, 0));
 	chip.regs[0x0C] = 0x0080;
 	CHECK(!fd6818_pll_locked(&dev, 3));
+	chip.regs[0x0C] = UINT16_MAX;
+	CHECK(!fd6818_pll_locked(&dev, 3));
 	chip.regs[0x0C] = 0x0200;
 	CHECK(fd6818_pll_locked(&dev, 3));
 
