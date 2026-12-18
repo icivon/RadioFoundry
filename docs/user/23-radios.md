@@ -1005,8 +1005,8 @@ A UHF/VHF handheld reported by its owner, in bring-up. A boot and debug-link ima
 programming UART, boot ROM stub route, both flash chips and a factory backup and restore are verified. The stock image
 gives a 160x128 color panel on a GPIOC three-wire bus with ST7735-class commands; RadioFoundry now drives that panel
 and it shows content, but the FPC pinout has not been checked. PTT1, PTT2 and SK1 work as direct keys. The 12-key
-digit pad and PA/LNA pins are still unmeasured, so the build keeps transmit disabled. Restore the stock backup if the
-image does not boot ([hardware and bring-up state](../spec/hardware-ld6100.md)).
+digit pad is not supported yet. FM reception has not been verified, and transmit is disabled. Restore the stock
+backup if the image does not boot ([hardware and bring-up state](../spec/hardware-ld6100.md)).
 
 ## TYT MD-9600
 

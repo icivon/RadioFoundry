@@ -1,0 +1,574 @@
+{
+  "read_only": true,
+  "drives_gpio": false,
+  "rf": false,
+  "port": "/dev/ttyUSB0",
+  "version": {
+    "proto": "1",
+    "view": "8",
+    "git": "f27ed634",
+    "git_time": "1797558440",
+    "source": "fork",
+    "repo": "icivon/RadioFoundry",
+    "board": "LD6100",
+    "features": "FM,SUBTONE,SATELLITE_TLE,APRS,APRS_AFSK,KEY_ASSIGN,CRASH_LOG,SUPPORT_INFO,SCAN,BEEP,FM_TX_TONES,BATTERY_SAVE,CPS_FAST,DEBUGLINK,HOSTLINK",
+    "codec": "none",
+    "display": "160x128x4",
+    "inset": "0,0,0,0",
+    "uptime_ms": "491388",
+    "req_max": "64",
+    "reply_max": "1024",
+    "inject_max_ms": "10000",
+    "tone_burst_max_ms": "10000",
+    "start": "en",
+    "preset": "full",
+    "off": "AIR_RX_ADAPT,APRS_IGATE,BCAST_FM,BT_PTT,CJK_GLYPHS,DEBUGLINK_DMRIP,DMR,DMR_AES,DMR_ARS,DMR_CONTROL_STATION,DMR_EMERGENCY,DMR_GPS,DMR_IP_GATEWAY,DMR_LRRP,DMR_PRIVACY,DMR_ROAMING,DMR_TRUNK,DMR_TRUNK_GW,DMR_TRUNK_SUPL,DMR_TRUNK_TX,DMR_UDP_COMPRESS,FONT_AA,HOTSPOT,IDDB_COMPACT,LANG_DEFAULT_ES,LANG_DEFAULT_FR,LANG_DEFAULT_IT,LANG_DEFAULT_ZH,LANG_FR,LANG_IT,LANG_ZH,MDNS,NET_APRSIS,NET_HTTP,NET_KISS,NET_PPP,NET_RIGCTL,NET_TCP,NET_WEBCTL,NXDN,NXDN_SCRAMBLER,P25,P25_PHASE2,P25_TRUNK,SFR,SNMP,SPEAKER_SELECT,TFTP,TFTP_IDDB,USB_SERIAL_REQUEST,VIBRATE,VOICE_CAPTURE,YSF"
+  },
+  "ignore_busy": true,
+  "busy_pins": {
+    "PTA15": "LCD backlight, PWM0",
+    "PTA18": "data-flash chip select",
+    "PTC2": "LCD reset",
+    "PTC3": "LCD chip select",
+    "PTC4": "LCD serial clock",
+    "PTC5": "LCD serial data",
+    "PTC6": "LCD command/data select"
+  },
+  "idle": {
+    "gpio": {
+      "A": {
+        "dr": "0x00040000",
+        "ddr": "0x00048080",
+        "ext": "0x000c0360"
+      },
+      "B": {
+        "dr": "0x06000000",
+        "ddr": "0x06000000",
+        "ext": "0x26051880"
+      },
+      "C": {
+        "dr": "0x0000000c",
+        "ddr": "0x0000007c",
+        "ext": "0x007f600c"
+      }
+    },
+    "iomgr_ren": [
+      "0xffffffef",
+      "0x00ffffff",
+      "0xffffffff"
+    ],
+    "raw_keys": "0x00000000",
+    "chatter_ext": {
+      "A": "0x00000000",
+      "B": "0x00000000",
+      "C": "0x00000000"
+    }
+  },
+  "mode": "keys",
+  "keys": [
+    {
+      "name": "1",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518c0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000040",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [
+          "PTB6 0->1 input"
+        ],
+        "pins_all": [
+          "PTB6 0->1 input (low-to-high, not a press)"
+        ],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "2",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518e0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000020",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [
+          "PTB5 0->1 input"
+        ],
+        "pins_all": [
+          "PTB5 0->1 input (low-to-high, not a press)"
+        ],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "3",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000010",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [
+          "PTB4 0->1 input"
+        ],
+        "pins_all": [
+          "PTB4 0->1 input (low-to-high, not a press)"
+        ],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "4",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "5",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "6",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "7",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "8",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "9",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "*",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "0",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    },
+    {
+      "name": "#",
+      "result": "no_change",
+      "wait": "timeout",
+      "held": {
+        "ext": {
+          "A": "0x000c0360",
+          "B": "0x260518f0",
+          "C": "0x007f600c"
+        },
+        "dr": {
+          "A": "0x00040000",
+          "B": "0x06000000",
+          "C": "0x0000000c"
+        },
+        "ddr": {
+          "A": "0x00048080",
+          "B": "0x06000000",
+          "C": "0x0000007c"
+        },
+        "xor_ext": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_dr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "xor_ddr": {
+          "A": "0x00000000",
+          "B": "0x00000000",
+          "C": "0x00000000"
+        },
+        "pins": [],
+        "pins_all": [],
+        "raw_keys": "0x00000000"
+      },
+      "released": null
+    }
+  ]
+}

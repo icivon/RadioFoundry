@@ -342,6 +342,23 @@ protocol is still unmeasured, so the Web flasher does not write this radio; the 
 A RadioFoundry image has been written through the stub and has run on the radio (ld6100-bringup.md 2). Keep a verified
 stock backup before every write. The factory IAP protocol, a Web flasher profile and PA/LNA polarity remain open.
 
+### 2.6 Stock-image key-scan analysis (2026-12-18)
+
+The 2 MiB program-flash backup and the standalone `LD6100_V1.01.02.0010.bin` were checked for evidence of how the
+stock firmware reads the digit pad. The integer key-report format described in section 2.3 is present in both images.
+The corresponding string pointer is consistent with loading the standalone image at `0x0300C000`. A matching prefix
+at two offsets in the backup does not establish that the backup contains two complete copies of the application.
+
+The scan path was not identified. The linear decode did not reliably separate code from embedded data, and the
+partial control-flow walk did not establish whether the candidate `GPIOA_EXT` references are executable or related
+to the keypad. Those references do not establish the port, scan polarity, timing, or key map. The analysis does not
+rule out recovering these facts from a raw image with better code boundaries and control-flow
+coverage; an ELF or a linker map from the same build would provide better starting points for a spec writer.
+
+No keypad pins or key mappings were added from this analysis. See the
+[probe record](../../6100/LD6100-keyboard-scan.md) for the on-radio observations. A powered-off continuity trace
+can establish the pad wiring without driving unverified pins. Do not infer a matrix from another board's pin map.
+
 ## 3. Reuse paths in RadioFoundry
 
 The project architecture puts radio-specific wiring in `boards/<id>/`, shared chip logic in `drivers/`, and SoC
@@ -411,6 +428,29 @@ Adaptation should stay in the narrowest layer:
 
 The digit pad's layout remains unverified. Avoid chord-based shortcuts as a workaround for missing keys
 unless a real usability requirement justifies them: they add ambiguity to PTT, key-lock, and update-entry behavior.
+
+### 3.1.1 Digit pad: ADC observation point
+
+With the digit pad's wiring still unmeasured, three probes on 2026-12-18 returned no key to GPIO mapping. A read-only
+GPIO watch (`6100/ld6100/gpio-key-watch-digits.json`) saw no high-to-low edge for any of the 12 keys. A probe that
+recorded both edge directions and reset the baseline before each key (`6100/ld6100/digit-key-probe.json`) saw no edge
+at all. A driven scan of the 17 idle-high input lines (`6100/ld6100/gpio_matrix_probe.py`) produced no result. The lines PTB4/5/6 rose once
+and stayed high across runs, which is a latched state change, not a key press. The digit pad is therefore not on
+GPIOA/B/C in a way these probes can see; it may use an ADC ladder or an unmeasured FPC path.
+
+To test the ADC hypothesis, the firmware initializes the ADC controller in `board_init()` (through
+`ld6100_power.init()`) and exposes the HR_C7000's eight ADC channels through the debug link's `board` view section
+(`view_ld6100.c`). A build without the initialization reads zero on every channel, which means the conversion did not
+run, not that the channels are at zero volts:
+
+| Key | Meaning |
+|---|---|
+| `board.adc.0` .. `board.adc.7` | Raw 10-bit count of ADC channel A..H, converted on each read; channel-to-key mapping unknown |
+
+Read them while pressing a key with `python3 tools/rfoundry_debug.py view --section board --prefix board.adc`.
+A channel that changes with a key identifies the ADC input; the voltage divider still needs the measured resistance
+ladder to name the key. A channel that never changes does not rule out a keypad on the FPC, which needs a pinout and
+a meter.
 
 ### 3.2 Display driver state and FPC checks
 

@@ -94,6 +94,9 @@ const board_t board = {
 	.system = &hrc_system,
 	.chip_reg = ld6100_chip_reg,
 	.hw_line = hw_line,
+#if CONFIG_DEBUGLINK
+	.view_line = ld6100_view_line,	// raw ADC A..H, for the unmeasured digit pad (view_ld6100.c)
+#endif
 	.battery_low_mv = 0,		// the battery sensing isn't measured: no warnings yet
 	.battery_critical_mv = 0,
 };
@@ -128,4 +131,5 @@ void board_init(void)
 {
 	ld6100_flash_setup();
 	hrc_flash_spi0.init();
+	ld6100_power.init();	// starts the ADC used by the debug link's raw ADC view (power_ld6100.c)
 }

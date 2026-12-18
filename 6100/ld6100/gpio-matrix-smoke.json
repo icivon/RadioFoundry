@@ -1,0 +1,38 @@
+{
+  "mode": "watch",
+  "drives_gpio": true,
+  "rf": false,
+  "port": "/dev/ttyUSB0",
+  "version": {
+    "proto": "1",
+    "view": "8",
+    "git": "f27ed634",
+    "git_time": "1797558440",
+    "source": "fork",
+    "repo": "icivon/RadioFoundry",
+    "board": "LD6100",
+    "features": "FM,SUBTONE,SATELLITE_TLE,APRS,APRS_AFSK,KEY_ASSIGN,CRASH_LOG,SUPPORT_INFO,SCAN,BEEP,FM_TX_TONES,BATTERY_SAVE,CPS_FAST,DEBUGLINK,HOSTLINK",
+    "codec": "none",
+    "display": "160x128x4",
+    "inset": "0,0,0,0",
+    "uptime_ms": "94051",
+    "req_max": "64",
+    "reply_max": "1024",
+    "inject_max_ms": "10000",
+    "tone_burst_max_ms": "10000",
+    "start": "en",
+    "preset": "full",
+    "off": "AIR_RX_ADAPT,APRS_IGATE,BCAST_FM,BT_PTT,CJK_GLYPHS,DEBUGLINK_DMRIP,DMR,DMR_AES,DMR_ARS,DMR_CONTROL_STATION,DMR_EMERGENCY,DMR_GPS,DMR_IP_GATEWAY,DMR_LRRP,DMR_PRIVACY,DMR_ROAMING,DMR_TRUNK,DMR_TRUNK_GW,DMR_TRUNK_SUPL,DMR_TRUNK_TX,DMR_UDP_COMPRESS,FONT_AA,HOTSPOT,IDDB_COMPACT,LANG_DEFAULT_ES,LANG_DEFAULT_FR,LANG_DEFAULT_IT,LANG_DEFAULT_ZH,LANG_FR,LANG_IT,LANG_ZH,MDNS,NET_APRSIS,NET_HTTP,NET_KISS,NET_PPP,NET_RIGCTL,NET_TCP,NET_WEBCTL,NXDN,NXDN_SCRAMBLER,P25,P25_PHASE2,P25_TRUNK,SFR,SNMP,SPEAKER_SELECT,TFTP,TFTP_IDDB,USB_SERIAL_REQUEST,VIBRATE,VOICE_CAPTURE,YSF"
+  },
+  "settle": 0.08,
+  "duration": 15.0,
+  "candidates": [
+    "PTB4"
+  ],
+  "never_driven": {
+    "PTB7": "PTT1",
+    "PTC19": "PTT2",
+    "PTC20": "SK1"
+  },
+  "hits": []
+}

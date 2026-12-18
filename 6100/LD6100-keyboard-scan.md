@@ -137,3 +137,32 @@ The three direct keys are in the image and match `input.raw_keys` on the radio (
 5. The three direct keys already match `input.raw_keys` (PTT1 `0x3`, PTT2 `0x5`, SK1 `0x8`, idle `0`). Repeat that check for each digit once a scan exists.
 
 See the [keyboard verification plan](../docs/spec/hardware-ld6100.md#31-key-layout-and-count-test-and-adaptation-plan) and [bring-up checklist](../docs/testing/ld6100-bringup.md#3-display-written-three-direct-keys-checked-on-the-radio) for the outstanding hardware checks.
+
+## 2026-12-18 driven probe (owner-authorized)
+
+`6100/ld6100/gpio_matrix_probe.py` drives one candidate input low at a time and checks the
+other inputs for a high-to-low transition. The owner authorized the test. The
+firmware was built from `f27ed634`. No transmit was keyed. Pin restoration was
+not verified on runs that lost the debug link.
+
+Findings:
+
+- The debug link stopped responding during candidate sweeps and required a
+  power cycle. One loss occurred while probing `PTB16`. The sweeps did not
+  isolate a cause for every loss or establish the function of each excluded
+  pin. Do not drive the excluded pins. `PTC16` was observed configured as an
+  output and must not be treated as an idle input in that state.
+- **`6100/ld6100/digit-key-probe.json`**: the 12 digit keys produced no observed
+  `GPIO_EXT` edge, and `input.raw_keys` stayed `0x0`. That result applies to the
+  pins and firmware configuration tested; the electrical topology is unknown.
+- One sweep reported transient `PTB6 <-> PTC21` and `PTB6 <-> PTC22` links.
+  A 40-second follow-up driving `PTB4`, `PTB5`, `PTC21`, and `PTC22` reported no
+  links. That follow-up did not drive `PTB6`, so the original transitions are
+  unconfirmed rather than disproven. No pair was added to the pin map.
+- The probe uses a fresh baseline before each drive and separates drive and
+  sense lines. Neither measure establishes that an idle-looking pin is safe to
+  drive or that the host can restore a pin after a link failure.
+
+The digit pad's wiring is still unresolved. The next step is a powered-off
+continuity trace from the pad to the SoC pins, or hardware facts extracted by a
+spec writer from the stock image. Do not drive the excluded pins again.

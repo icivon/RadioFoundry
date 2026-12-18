@@ -21,6 +21,8 @@ extern const hal_radio_t ld6100_radio;
 extern const hal_power_t ld6100_power;
 // The debug link's CHIP_REG for the FD6818 (board.chip_reg)
 bool ld6100_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool write);
+// The debug link's board.* view keys (view_ld6100.c): raw ADC counts A..H
+bool ld6100_view_line(uint8_t i, char *buf, uint8_t len);
 // The data flash's board configuration (flash_ld6100.c), applied in board_init before hrc_flash_spi0.init
 void ld6100_flash_setup(void);
 
